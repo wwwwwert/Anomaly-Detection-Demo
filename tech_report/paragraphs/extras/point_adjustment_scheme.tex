@@ -1,0 +1,125 @@
+\begin{figure}[!ht]
+\centering
+\resizebox{0.8\textwidth}{!}{
+\begin{tikzpicture}[
+    % Стили для обычных квадратов (ширина 0.8см)
+    box/.style={draw, rectangle, minimum width=0.8cm, minimum height=0.6cm, inner sep=0pt, text=black},
+    box0/.style={box, fill=cyan!20},         % Нормальные значения
+    box1/.style={box, fill=red!20},          % Аномальные значения
+    % Стили для сокращённых (схлопнутых) квадратов
+    adjbox/.style={draw, rectangle, minimum height=0.6cm, inner sep=0pt, text=black},
+    adjbox0/.style={adjbox, fill=cyan!20},   % Нормальный сегмент
+    adjbox1/.style={adjbox, fill=red!20},    % Аномальный сегмент
+    % Стили для скоринга
+    scbox/.style={box, fill=gray!10},
+    % Текстовые метки
+    label/.style={align=right, anchor=east}
+]
+
+\def\startx{0}
+\def\ytruth{0}
+\def\yadjtruth{-1.6}
+\def\ypscore{-3.0}
+\def\yppred{-4.0}
+\def\yadjpred{-5.5}
+
+% ---- ROW 1: Ground-truth labels ----
+\node[label] at (\startx-0.8, \ytruth) {Истинные метки};
+\node[box0] at (\startx+0.4, \ytruth) {0};
+\node[box0] at (\startx+1.4, \ytruth) {0};
+\node[box1] at (\startx+2.4, \ytruth) {1};
+\node[box1] at (\startx+3.4, \ytruth) {1};
+\node[box1] at (\startx+4.4, \ytruth) {1};
+\node[box0] at (\startx+5.4, \ytruth) {0};
+\node[box0] at (\startx+6.4, \ytruth) {0};
+\node[box1] at (\startx+7.4, \ytruth) {1};
+\node[box1] at (\startx+8.4, \ytruth) {1};
+\node[box1] at (\startx+9.4, \ytruth) {1};
+
+% Скобки для аномальных сегментов Ground-truth
+% Сегмент 1 (индексы 2-4)
+\draw[decorate, decoration={brace, amplitude=5pt, mirror}, thick] (\startx+2.0, \ytruth-0.3) -- (\startx+4.8, \ytruth-0.3);
+% Сегмент 2 (индексы 7-9)
+\draw[decorate, decoration={brace, amplitude=5pt, mirror}, thick] (\startx+7.0, \ytruth-0.3) -- (\startx+9.8, \ytruth-0.3);
+
+% ---- ROW 2: Adjusted ground-truth labels ----
+\node[label] at (\startx-0.8, \yadjtruth) {Адаптивные истинные \\ метки};
+
+% Блоки схлопнутых значений (ширина соответствует блокам)
+% Нормальный блок (0-1): ширина 1.6см, центр 0.9
+\node[box0] at (\startx+0.4, \yadjtruth) {0};
+\node[box0] at (\startx+1.4, \yadjtruth) {0};
+% Аномальный блок (2-4): ширина 2.4см, центр 3.4
+\node[adjbox1, minimum width=2.4cm] at (\startx+3.4, \yadjtruth) {1};
+% Нормальный блок (5-6): ширина 1.6см, центр 5.9
+\node[box0] at (\startx+5.4, \yadjtruth) {0};
+\node[box0] at (\startx+6.4, \yadjtruth) {0};
+% Аномальный блок (7-9): ширина 2.4см, центр 8.4
+\node[adjbox1, minimum width=2.4cm] at (\startx+8.4, \yadjtruth) {1};
+
+% Стрелки от скобок Ground-truth к Adjusted ground-truth
+\draw[-{Stealth}, thick] (\startx+3.4, \ytruth-0.43) -- (\startx+3.4, \yadjtruth+0.3) node[midway, right, font=\scriptsize] {};
+\draw[-{Stealth}, thick] (\startx+8.4, \ytruth-0.43) -- (\startx+8.4, \yadjtruth+0.3) node[midway, right, font=\scriptsize] {};
+
+% Пунктирная линия между векторами "Истинные метки" и "Предсказанные скоры"
+\draw[dashed] (\startx-1.0, \yadjtruth-0.7) -- (\startx+10.5, \yadjtruth-0.7);
+
+% ---- ROW 3: Predicted scores ----
+\node[label] at (\startx-0.8, \ypscore) {Предсказанные скоры};
+\node[scbox] at (\startx+0.4, \ypscore) {0.2};
+\node[scbox] at (\startx+1.4, \ypscore) {0.3};
+\node[scbox] at (\startx+2.4, \ypscore) {0.5};
+\node[scbox] at (\startx+3.4, \ypscore) {0.9};
+\node[scbox] at (\startx+4.4, \ypscore) {0.8};
+\node[scbox] at (\startx+5.4, \ypscore) {0.7};
+\node[scbox] at (\startx+6.4, \ypscore) {0.8};
+\node[scbox] at (\startx+7.4, \ypscore) {0.1};
+\node[scbox] at (\startx+8.4, \ypscore) {0.1};
+\node[scbox] at (\startx+9.4, \ypscore) {0.1};
+
+% ---- ROW 4: Predicted labels (threshold = 0.4) ----
+\node[label] at (\startx-0.8, \yppred) {Предсказанные метки};
+\node[box0] at (\startx+0.4, \yppred) {0};
+\node[box0] at (\startx+1.4, \yppred) {0};
+\node[box0] at (\startx+2.4, \yppred) {0};
+\node[box1] at (\startx+3.4, \yppred) {1};
+\node[box1] at (\startx+4.4, \yppred) {1};
+\node[box1] at (\startx+5.4, \yppred) {1}; % FP
+\node[box1] at (\startx+6.4, \yppred) {1}; % FP
+\node[box0] at (\startx+7.4, \yppred) {0};
+\node[box0] at (\startx+8.4, \yppred) {0};
+\node[box0] at (\startx+9.4, \yppred) {0};
+
+% Скобки для аномальных сегментов предсказаний
+% Сегмент 1 (индексы 2-4)
+\draw[decorate, decoration={brace, amplitude=5pt, mirror}, thick] (\startx+2.0, \yppred-0.3) -- (\startx+4.8, \yppred-0.3);
+% Сегмент 2 (индексы 5-6) — ложное срабатывание
+% \draw[decorate, decoration={brace, amplitude=5pt, mirror}, thick] (\startx+5.0, \yppred-0.3) -- (\startx+6.8, \yppred-0.3);
+% Сегмент 3 (индексы 7-9) — пропуск
+\draw[decorate, decoration={brace, amplitude=5pt, mirror}, thick] (\startx+7.0, \yppred-0.3) -- (\startx+9.8, \yppred-0.3);
+
+% ---- ROW 5: Adjusted predicted labels ----
+\node[label] at (\startx-0.8, \yadjpred) {Адаптивные \\ предсказанные метки};
+
+% Отдельные ячейки (без объединения в широкие блоки)
+\node[adjbox0, minimum width=0.8cm] at (\startx+0.4, \yadjpred) {0};
+\node[adjbox0, minimum width=0.8cm] at (\startx+1.4, \yadjpred) {0};
+\node[adjbox1, minimum width=2.4cm] at (\startx+3.4, \yadjpred) {1};
+\node[adjbox1, minimum width=0.8cm] at (\startx+5.4, \yadjpred) {1};
+\node[adjbox1, minimum width=0.8cm] at (\startx+6.4, \yadjpred) {1};
+\node[adjbox0, minimum width=2.4cm] at (\startx+8.4, \yadjpred) {0};
+
+% Стрелки от скобок Predicted к Adjusted predicted (указывают на центры соответствующих групп)
+\draw[-{Stealth}, thick] (\startx+3.4, \yppred-0.43) -- (\startx+3.4, \yadjpred+0.3) node[midway, right, font=\scriptsize] {TP};
+% \draw[-{Stealth}, thick] (\startx+5.9, \yppred-0.3) -- (\startx+5.9, \yadjpred+0.3) node[midway, right, font=\scriptsize] {FP};
+\draw[-{Stealth}, thick] (\startx+8.4, \yppred-0.43) -- (\startx+8.4, \yadjpred+0.3) node[midway, right, font=\scriptsize] {FN};
+
+\end{tikzpicture}
+}
+\caption{
+Иллюстрация метода Revised Point Adjustment.
+Первый ряд — истинные метки, содержащие 10 точек. Второй ряд показывает метки после адаптации. Третий ряд показывает оценки (scores) детектора. Четвертый ряд демонстрирует поточечные результаты детектора с порогом 0.6. Пятый ряд — результаты после адаптации (схлопывания сегментов). 
+% В данном примере точность (precision) составляет 0.5, а полнота (recall) — 0.5. Задержка обнаружения для первого сегмента — 1 интервал.
+}
+\label{fig:revised_point_adjustment}
+\end{figure}

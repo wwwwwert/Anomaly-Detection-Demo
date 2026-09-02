@@ -1,0 +1,179 @@
+\begin{figure}[!ht]
+\centering
+\resizebox{0.8\textwidth}{!}{%
+
+\begin{tikzpicture}[
+    node distance=1.5cm,
+    % Style for the main boxes
+    box/.style={
+        draw=gray!50,
+        fill=white,
+        rounded corners=3pt,
+        minimum width=4.8cm,
+        minimum height=3.2cm,
+        align=center,
+        inner sep=5pt,
+        font=\sffamily
+    },
+    % Style for the light blue headers
+    header/.style={
+        font=\bfseries\small,
+        fill=blue!10,
+        draw=gray!50,
+        rounded corners=2pt,
+        inner sep=3pt,
+        text width=4.6cm,
+        align=center
+    },
+    % Style for the dark header (Anomaly Detection)
+    darkheader/.style={
+        font=\bfseries\small\color{white},
+        fill=blue!60!black!80,
+        draw=gray!50,
+        rounded corners=2pt,
+        inner sep=3pt,
+        text width=4.6cm,
+        align=center
+    },
+    % Style for bullet points and text
+    content/.style={
+        font=\scriptsize,
+        align=left,
+        anchor=west,
+        inner sep=1.5pt
+    },
+    % Style for bottom tools/code
+    tool/.style={
+        font=\scriptsize\itshape\color{blue!60!black},
+        anchor=south,
+        inner sep=2pt
+    },
+    % Arrow style
+    arrow/.style={
+        -{Stealth[length=2mm]}, 
+        thick, 
+        draw=gray!70
+    }
+]
+
+    % --- NODE 1: INPUT VALIDATION ---
+    \node[box] (input) at (0, 0) {
+        \begin{tabular}{c}
+            \fcolorbox{gray!50}{blue!10}{\parbox{4.6cm}{\centering \bfseries \small Input Validation}} \\[3pt]
+            \begin{tabular}{@{}l@{}}
+                \(\bullet\) Проверка формата данных \\
+                \(\bullet\) Валидация временных меток
+            \end{tabular} \\[5pt]
+            \scriptsize \itshape \color{blue!60!black} pd.DataFrame
+        \end{tabular}
+    };
+
+    % --- NODE 2: DATA TRANSFORMATION ---
+    \node[box, right=of input] (transf) {
+        \begin{tabular}{c}
+            \fcolorbox{gray!50}{blue!10}{\parbox{4.6cm}{\centering \bfseries \small Data Transformation}} \\[3pt]
+            \begin{tabular}{@{}l@{}}
+                \(\bullet\) Преобразование в TimeSeriesWrapper \\
+                \(\bullet\) Восстановление гранулярности 
+                % \\
+                % \(\bullet\) Округление временных меток
+            \end{tabular} \\[5pt]
+            \scriptsize \itshape \color{blue!60!black} pd.resample, pd.interpolate
+        \end{tabular}
+    };
+
+    % --- NODE 3: PREPROCESSING ---
+    \node[box, right=of transf] (preproc) {
+        \begin{tabular}{c}
+            \fcolorbox{gray!50}{blue!10}{\parbox{4.6cm}{\centering \bfseries \small Preprocessing}} \\[3pt]
+            \begin{tabular}{@{}l@{}}
+                % \(\bullet\) Применение трансформаций \\
+                \(\bullet\) Нормализация \\
+                \(\bullet\) Скользящие средние \\
+                \(\bullet\) Другие преобразования
+            \end{tabular} \\[5pt]
+            \scriptsize \itshape \color{blue!60!black} pd.rolling
+        \end{tabular}
+    };
+
+    % --- NODE 4: ANOMALY DETECTION ---
+    \node[box, below=0.5cm of transf, minimum height=3.2cm] (anomaly) {
+        \begin{tabular}{c}
+            \fcolorbox{gray!50}{blue!60!black!80}{\parbox{4.6cm}{\centering \bfseries \small \color{white} Anomaly Detection}} \\[3pt]
+            \begin{tabular}{@{}l@{}}
+                \(\bullet\) Выбор модели детекции \\
+                \(\bullet\) Применение алгоритма (stateless) \\
+                \(\bullet\) Генерация оценок аномалий
+            \end{tabular} \\[5pt]
+            \scriptsize \itshape \color{blue!60!black} statsmodels.AutoReg
+        \end{tabular}
+    };
+
+
+
+    % --- NODE 5: INTERPOLATION ---
+    \node[box, below=0.5cmof anomaly] (interp) {
+        \begin{tabular}{c}
+            \fcolorbox{gray!50}{blue!10}{\parbox{4.6cm}{\centering \bfseries \small Interpolation}} \\[3pt]
+            \begin{tabular}{@{}l@{}}
+                \(\bullet\) Сопоставление с исходными индексами \\
+                \(\bullet\) Интерполяция ожидаемых значений \\
+                \(\bullet\) Интерполяция доверительного интервала
+            \end{tabular} \\[5pt]
+            \scriptsize \itshape \color{blue!60!black} np.interp
+        \end{tabular}
+    };
+
+    % --- NODE 6: RESULT VALIDATION ---
+    \node[box, left=of interp] (result) {
+        \begin{tabular}{c}
+            \fcolorbox{gray!50}{blue!10}{\parbox{4.6cm}{\centering \bfseries \small Result Validation}} \\[3pt]
+            \begin{tabular}{@{}l@{}}
+                \(\bullet\) Проверка длины оценок \\
+                \(\bullet\) Валидация формата вывода
+            \end{tabular} \\[5pt]
+            \scriptsize \itshape \color{blue!60!black} pydantic
+        \end{tabular}
+    };
+
+    % --- NODE 7: FINAL RESULT ---
+    \node[box, right=of interp] (final) {
+        \begin{tabular}{c}
+            \fcolorbox{gray!50}{blue!10}{\parbox{4.6cm}{\centering \bfseries \small Final Result}} \\[3pt]
+            \begin{tabular}{@{}l@{}}
+                \(\bullet\) Оценки аномалий \\
+                \(\bullet\) Бинарные флаги аномалий \\
+                \(\bullet\) Ожидаемые значения \\
+                \(\bullet\) Доверительный интервал
+            \end{tabular} \\[5pt]
+            \scriptsize \itshape \color{blue!60!black} pydantic, np.array
+        \end{tabular}
+    };
+
+    % --- ARROWS ---
+    % Input -> Transformation
+    \draw[arrow] (input) -- (transf);
+    
+    % Transformation -> Preprocessing
+    \draw[arrow] (transf) -- (preproc);
+    
+    % Preprocessing -> Anomaly Detection
+    % Arrow goes down from Pre, then left into Anomaly
+    \draw[arrow] (preproc.south) |- (anomaly.east);
+    
+    % Anomaly Detection -> Result Validation
+    % Arrow goes down from Anomaly, then left into Result
+    \draw[arrow] (anomaly.west) -| (result.north);
+    
+    % Result -> Interpolation
+    \draw[arrow] (result) -- (interp);
+    
+    % Interpolation -> Final Result
+    \draw[arrow] (interp) -- (final);
+
+\end{tikzpicture}
+
+}%
+\caption{Пайплайн детекции аномалий на временных рядах в библиотеке \textit{anomaly\_detection}}
+\label{fig:anomaly_detection_scheme}
+\end{figure}

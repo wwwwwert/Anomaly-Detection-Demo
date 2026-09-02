@@ -1,0 +1,80 @@
+\documentclass[a4paper,11pt]{extarticle}
+\usepackage{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english,russian]{babel}
+\usepackage{amsmath}
+\usepackage{amsthm}
+\usepackage{amssymb}
+\usepackage{setspace}
+\usepackage{graphicx}
+\usepackage{colortbl}
+\usepackage{tikz}
+\usepackage{pgf}
+\usepackage{subcaption}
+\usepackage{listings}
+\usepackage{indentfirst}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage{csquotes}
+\usepackage[
+backend=biber,
+style=numeric,
+maxbibnames=99,
+sorting=none
+]{biblatex}
+\addbibresource{refs.bib}
+\usepackage[colorlinks,citecolor=blue,linkcolor=blue,bookmarks=false,hypertexnames=true,urlcolor=blue]{hyperref}
+\usepackage{mathtools}
+\usepackage{booktabs}
+\usepackage[flushleft]{threeparttable}
+\usepackage{tablefootnote}
+\usepackage{chngcntr} % нумерация графиков и таблиц по секциям
+\counterwithin{table}{section}
+\counterwithin{figure}{section}
+\usetikzlibrary{decorations.pathreplacing, arrows.meta, positioning, calc, shapes.geometric}
+
+\graphicspath{{graphics/}}% путь к рисункам
+
+\geometry{left=25mm}
+\geometry{right=25mm}
+\geometry{top=25mm}
+\geometry{bottom=25mm}
+\setlength{\parindent}{1.25cm}
+\onehalfspacing
+
+\renewcommand{\theenumi}{\arabic{enumi}}
+\renewcommand{\labelenumi}{\arabic{enumi}}
+\renewcommand{\theenumii}{.\arabic{enumii}}
+\renewcommand{\labelenumii}{\arabic{enumi}.\arabic{enumii}.}
+\renewcommand{\theenumiii}{.\arabic{enumiii}}
+\renewcommand{\labelenumiii}{\arabic{enumi}.\arabic{enumii}.\arabic{enumiii}.}
+
+\begin{document}
+
+\input{paragraphs/0_title}
+
+\input{paragraphs/1_abstract}
+
+% {
+% 	\hypersetup{linkcolor=black}
+% 	\setstretch{1.0}
+% 	\tableofcontents
+% }
+% \newpage
+
+\input{paragraphs/2_introduction}
+
+\input{paragraphs/3_metrics}
+
+\input{paragraphs/4_algorithms}
+
+\input{paragraphs/5_experiments}
+
+\input{paragraphs/6_results}
+
+\input{paragraphs/7_integration}
+
+\input{paragraphs/8_bibliography}
+
+\end{document}
