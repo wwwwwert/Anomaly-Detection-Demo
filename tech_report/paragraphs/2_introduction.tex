@@ -1,53 +1,52 @@
-\section{Введение}
+\section{Introduction}
 \label{sec:introduction}
 
-\subsection{Описание предметной области}
+\subsection{Domain overview}
 \label{subsec:domain}
 
-Стабильность и производительность веб-сервисов критически важны для ин\-тернет-компаний, поскольку напрямую влияют на пользовательский опыт и бизнес-показа\-тели. Такие метрики как время отклика системы (latency), пропускная способность (RPS), доступность серверов и потребление ресурсов определяют успешность и прибыльность продукта. Эти показатели либо собираются непосредственно с серверов, либо вычисляются на основе операционной статистики, формируя временные ряды для последующего анализа.
+The stability and performance of web services are critical to internet companies because they directly affect user experience and business outcomes. Metrics such as latency, throughput (RPS), server availability, and resource consumption determine a product's success and profitability. These indicators are collected directly from servers or calculated from operational statistics, forming time series for subsequent analysis.
 
-Для хранения, обработки и визуализации временных рядов метрик разрабатываются специализированные системы мониторинга. Такие системы собирают метрики с тысяч серверов, агрегируют их в единое хранилище и предоставляют инструменты для построения дашбордов и настройки уведомлений. Непрерывный контроль метрик критически важен для бизнеса: например, увеличение времени отклика сервиса всего на 100 миллисекунд может привести к снижению конверсии на 7\% и потерям в миллионы рублей для крупного интернет-магазина (пример на Рис. \ref{fig:anomaly_example}). Однако объем метрик в современных IT-инфраструктурах исчисляется тысячами, что делает невозможным их ручной контроль. Для автоматического уведомления о проблемах были созданы системы алертинга, которые позволяют дежурным специалистам оперативно реагировать на инциденты.
+Specialized monitoring systems store, process, and visualize metric time series. They collect metrics from thousands of servers, aggregate them into a shared store, and provide tools for dashboards and notifications. Continuous monitoring is essential to the business: for example, a latency increase of just 100 milliseconds can reduce conversion by 7\% and cost a large online retailer millions of rubles (see Figure~\ref{fig:anomaly_example} for an example of an anomaly). However, modern IT infrastructures produce thousands of metrics, making manual supervision impractical. Alerting systems automate problem notifications so that on-call engineers can respond promptly to incidents.
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.9\textwidth]{anomaly_example.png}
-    \caption{Пример временного ряда метрики с аномалией (слева) и нормальными значениями (справа).}
+    \caption{A metric time series with an anomaly (left) and normal values (right).}
     \label{fig:anomaly_example}
 \end{figure}
 
-Традиционный пороговый алертинг основан на простых правилах вида "если метрика превышает X в течение Y минут, отправить уведомление". Однако такой подход плохо масштабируется и требует значительных усилий для долгосрочного сопровождения, поскольку каждая метрика нуждается в индивидуальной настройке порогов с учетом ее специфики. Практически это означает, что для каждой новой метрики нужно создавать отдельное правило алерта, логика которого будет понятна только специалисту, его разработавшему.
+Traditional threshold alerting uses simple rules such as ``send a notification if the metric exceeds X for Y minutes.'' This approach scales poorly and requires substantial maintenance because each metric needs thresholds tailored to its behavior. In practice, every new metric requires a separate alert rule whose logic may be understood only by its author.
 
-С развитием микросервисной архитектуры \cite{fowler_microservices} и ростом сложности IT-систем исследовательское сообщество и крупные технологические компании предложили множество алгоритмов автоматической детекции аномалий, специально адаптированных для задач мониторинга \cite{boniol2024dive}.
-В основе таких алгоритмов лежат методы математической статистики и машинного обучения, позволяющие автоматически выявлять точки, которые значительно отклоняются от установившегося паттерна временного ряда. Эти решения демонстрируют достойное качество обнаружения аномалий и позволяют продуктовым командам быстрее выявлять проблемы, сокращая объем ручной работы и ускоряя процесс диагностики.
+With the adoption of microservice architectures~\cite{fowler_microservices} and the increasing complexity of IT systems, researchers and large technology companies have proposed many automatic anomaly detection algorithms for monitoring~\cite{boniol2024dive}. These algorithms use mathematical statistics and machine learning to identify observations that depart significantly from an established time series pattern. They can help product teams detect problems sooner, reduce manual work, and accelerate diagnosis.
 
-Однако в научных публикациях и корпоративных блогах рассматриваются преимущественно частные случаи, специфичные для конкретных компаний. Предложенные алгоритмы тестируются на проприетарных наборах данных с использованием нес\-тандартных метрик качества. Дизайн алгоритмов существенно различается: одни модели предсказывают индексы аномальных точек, другие — непрерывные оценки аномальности (anomaly score). Некоторые решения требуют активного обучения, что работает только в рамках специфической инфраструктуры конкретной организации. Вопросы интерпретируемости результатов и практической настройки алертинга поверх детекторов остаются недостаточно проработанными.
+However, research papers and corporate blogs predominantly discuss cases specific to individual companies. Proposed algorithms are often evaluated on proprietary datasets using nonstandard metrics. Their designs vary considerably: some return anomalous indices, whereas others produce continuous anomaly scores. Some require active learning that depends on a particular organization's infrastructure. Interpretability and practical alert configuration on top of detectors remain insufficiently explored.
 
-В Яндексе также функционирует система мониторинга Мониум \cite{monium}, которая нуждается в интеллектуальном алертинге. На практике перечисленные ограничения не позволяют успешно воспроизвести и адаптировать предложенные в литературе алгоритмы для создания решения промышленного масштаба. Это создает потребность в разработке систематического подхода к детекции аномалий.
+Yandex also operates the Monium monitoring system~\cite{monium}, which requires intelligent alerting. In practice, these limitations hinder reproduction and adaptation of published algorithms at production scale, creating a need for a systematic approach to anomaly detection.
 
-Основным вкладом данной работы является эмпирическое исследование применимости различных классов моделей в промышленных ограничениях, а также разработка на их основе легковесной и интерпретируемой системы детекции аномалий с доказанным качеством на публичных наборах данных.
+The main contribution of this work is an empirical study of different model classes under production constraints and the development of a lightweight, interpretable anomaly detection system evaluated on public datasets.
 
-В рамках исследования разработаны два базовых алгоритма, основанных на авторегрессионном анализе и сезонной декомпозиции временных рядов. Создан комплексный бенчмарк для оценки качества детекторов, реализован графический интерфейс для настройки и визуализации результатов, а также система конфигурации алертов. Эффективность решения подтверждена офлайн-экспериментами на открытых наборах данных и валидирована на реальных временных рядах системы мониторинга Яндекса.
+Two core algorithms were developed using autoregressive analysis and seasonal time series decomposition. The work also produced a comprehensive detector benchmark, a graphical interface for configuration and visualization, and an alert configuration system. Effectiveness was assessed through offline experiments on public datasets and validation on real time series from Yandex's monitoring system.
 
-Результаты показали, что предложенная система покрывает основные пользовательские сценарии и может быть успешно применена для мониторинга как технических метрик, так и бизнес-показателей в промышленных масштабах.
+The results indicate that the proposed system covers the main user scenarios and can support both technical and business metric monitoring at production scale.
 
-\subsection{Архитектурные и продуктовые требования}
+\subsection{Architectural and product requirements}
 \label{subsec:requirements}
 
-К системе предъявляется ряд требований, обусловленных промышленными ограничениями и необходимостью практического внедрения. Требования к системе обнаружения аномалий:
+Production constraints and deployment needs impose the following requirements:
 \begin{enumerate}
-    \item \textbf{Масштабируемость.} Детектор должен функционировать на временных рядах без хранения информации о ряде или предыдущих запусках (\textit{stateless}-режим). Как следствие, модель не должна дообучаться под конкретный ряд, система масштабируется горизонтально.
-    \item \textbf{Универсальность.} Алерт настраивается несколькими параметрами, которые \\понятны любому пользователю. Предложено несколько моделей, покрывающих пользовательские сценарии. Алгоритм должен быть интерпретируемым.
-    \item \textbf{Адаптивность.} Система адаптируется к дрейфу данных.
-    \item \textbf{Комплексность решения.} Создан полный пайплайн — от предобработки временных рядов до системы интеллектуального оповещения.
-    \item \textbf{Доказанное качество.} Эффективность детектора подтверждена на публичных наборах данных с использованием специализированных метрик для задачи классификации аномалий.
+    \item \textbf{Scalability.} The detector must operate without retaining series-specific information or information about previous calls (\textit{stateless} operation). Consequently, no persistent per-series model training is required, and the system can scale horizontally.
+    \item \textbf{Generality.} An alert must be configured using a few parameters that any user can understand. Several models cover different user scenarios, and the algorithms must be interpretable.
+    \item \textbf{Adaptability.} The system must adapt to data drift.
+    \item \textbf{Complete pipeline.} The solution must cover the entire process, from time series preprocessing to intelligent alerting.
+    \item \textbf{Demonstrated performance.} Detector effectiveness must be assessed on public datasets using specialized anomaly classification metrics.
 \end{enumerate}
 
-\textbf{Практическая новизна}
+\textbf{Practical contributions}
 \begin{itemize}
     \setlength{\itemsep}{0pt}
-    \item Разработана \textit{Python}-библиотека \textit{anomaly\_detection}, которая реализует систему детекции аномалии и предоставляет пользователям верхнеуровневый API.
-    \item Разработана программа с графическим интерфейсом \textit{AutoAlertExplorer}, которая позволяет тестировать различные конфигурации алгоритмов детекции аномалий на пользовательских временных рядах. Есть интеграция с API системы мониторинга.
-    \item Разработан микросервис \textit{anomaly detection}, который можно встроить в произвольную систему мониторинга за счёт \textit{stateless} архитектуры.
-    \item Предложен способ настройки уведомлений, решение встроено и протестировано в реальной системе мониторинга.
-    \item Исследован реальный способ применения алгоритма для мониторинга метрик Яндекс Такси.
+    \item The \textit{anomaly\_detection} Python library implements anomaly detection and exposes a high-level API.
+    \item The \textit{AutoAlertExplorer} graphical application lets users test detector configurations on their own time series and integrates with the monitoring system API.
+    \item A stateless \textit{anomaly detection} microservice can be integrated into arbitrary monitoring systems.
+    \item An alert configuration approach was proposed, integrated, and tested in a real monitoring system.
+    \item A practical application to Yandex Taxi metric monitoring was investigated.
 \end{itemize}

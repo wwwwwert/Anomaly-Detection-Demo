@@ -1,18 +1,10 @@
-\section*{Аннотация}
-\addcontentsline{toc}{section}{Аннотация}
+\section*{Abstract}
+\addcontentsline{toc}{section}{Abstract}
 
-Современные IT инфраструктуры состоят из тысяч микросервисов, мониторинг которых является критически важной задачей. В системы мониторинга поступают временные ряды технических метрик (потребление процессора, оперативной памяти, количество запросов в секунду) и бизнес-показателей (удержание клиентов, число заказов в минуту). Все метрики требуют контроля с уведомлением дежурного специалиста в случае аномального поведения.
+Modern IT infrastructures consist of thousands of microservices whose monitoring is critical. Monitoring systems receive time series of technical metrics, such as CPU and memory usage and requests per second, as well as business indicators, such as customer retention and orders per minute. All these metrics require supervision and notification of the on-call engineer when anomalous behavior occurs.
 
-В данной работе предлагается исследование и разработка масштабируемого детектора аномалий, применимого к широкому классу временных рядов без предварительного обучения. Разработанный детектор является интерпретируемым и подходит как для бизнес-метрик, так и для технических рядов. Дополнительно решается задача интеллектуального оповещения.
+This work investigates and develops a scalable anomaly detector applicable to a broad class of time series without prior training. The detector is interpretable and suitable for both business and technical metrics. The work also addresses intelligent alerting.
 
-Базовые алгоритмы реализованы на основе авторегрессии и сезонной декомпозиции. Качество подтверждено на открытых наборах данных с использованием специализированных метрик классификации для задачи обнаружения аномалий. Проведены консультации с представителями бизнеса, разработчиками и инженерами надежности. Результатом работы является детектор аномалий с доказанным качеством и система интеллектуального оповещения.
-
-% \vspace{0.5em}
-% \noindent\textbf{Ключевые слова:}
-% обнаружение аномалий,
-% временные ряды,
-% системы мониторинга,
-% машинное обучение,
-% интеллектуальное оповещение.
+The core algorithms use autoregression and seasonal decomposition. Their performance is evaluated on public datasets using classification metrics tailored to anomaly detection. Business stakeholders, developers, and site reliability engineers were consulted during development. The resulting system combines an empirically evaluated anomaly detector with intelligent alerting.
 
 \vspace{1em}

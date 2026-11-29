@@ -1,32 +1,29 @@
-\section{Метрики}
+\section{Evaluation Metrics}
 \label{sec:metrics}
 
-% Проблема объективного сравнения детекторов требует систематизации подходов к их тестированию. В рамках методологии TSB-UAD \cite{paparrizos2022tsb} сформирована двухуровневая классификация оценочных функций, разграничивающая поточечный анализ (point-wise) и агрегированную оценку по интервалам (range-based).
+Evaluation compares the original signal $X = (x_1, x_2, \ldots, x_T)$ with ground-truth binary labels $Y = (y_1, y_2, \ldots, y_T)$, where $y_t \in \{0, 1\}$. The algorithm $A$ under evaluation must produce continuous scores $\hat{Y} = (\hat{y}_1, \hat{y}_2, \ldots, \hat{y}_T)$, with $\hat{y}_t \in \mathbb{R}_+$, rather than discrete decisions. Each score represents the detector's confidence that an anomaly is present at time $t$.
+Performance is measured by a functional $\rho : (\hat{Y}, Y) \to [0, 1]$ that depends on how well the raw scores $\hat{Y}$ rank observations relative to $Y$. This experimental design requires classifiers to expose a probability distribution or a distance measure rather than only a final thresholded decision.
 
-Математически процедура верификации строится на сопоставлении исходного сигнала $X = (x_1, x_2, \ldots, x_T)$ и вектора эталонных бинарных меток $Y = (y_1, y_2, \ldots, y_T)$, где $y_t \in \{0, 1\}$. При этом тестируемый алгоритм $A$ должен генерировать не дискретный ответ, а массив непрерывных оценок $\hat{Y} = (\hat{y}_1, \hat{y}_2, \ldots, \hat{y}_T)$ со значениями $\hat{y}_t \in \mathbb{R}_+$. Данная величина интерпретируется как мера уверенности детектора в наличии разладки на шаге $t$.
-Итоговое качество вычисляется через функционал $\rho : ( \hat{Y}, Y ) \to [0, 1]$, напрямую зависящий от корректности ранжирования сырых оценок $\hat{Y}$ относительно вектора $Y$. Подобный дизайн экспериментов диктует жесткое требование к архитектуре классификаторов: они обязаны экспортировать вероятностное распределение или меру дистанции, а не итоговый пороговый вердикт.
-
-\subsection{Метрики на уровне отдельных точек}
+\subsection{Point-wise metrics}
 \label{subsec:point_wise_metrics}
 
-В парадигме поточечного оценивания (point-wise) каждое наблюдение рассматривается как независимый прецедент классификации. Основной математический аппарат здесь заимствован из классического машинного обучения: вычисляются Precision, Recall и их гармоническое среднее — F1-score.
+Point-wise evaluation treats each observation as an independent classification example. It uses the standard machine learning metrics precision, recall, and their harmonic mean, the F1-score.
 
-С эксплуатационной точки зрения эти показатели имеют четкую инженерную интерпретацию. Деградация Precision выражается в генерации избыточного потока ложных срабатываний, что критически повышает когнитивную нагрузку на дежурную смену (alert fatigue). Снижение Recall, напротив, свидетельствует о слепоте системы к реальным инцидентам. Комплексная метрика F1 позволяет найти компромисс между чувствительностью детектора и его устойчивостью к фоновому шуму телеметрии.
+Operationally, these metrics have a direct interpretation. Low precision produces excessive false alarms and increases the cognitive load on the on-call team (alert fatigue). Low recall indicates missed incidents. F1 captures the trade-off between sensitivity and robustness to background telemetry noise.
 
-Поскольку выбор оптимального порога бинаризации сильно зависит от конкретного домена, для объективного сопоставления архитектур применяются порогово-неза\-висимые интегральные оценки. Ключевой из них выступает площадь под кривой \linebreak точности-полноты (AUC-PR). Данный функционал характеризует способность модели присваивать истинным аномалиям более высокие оценки, чем штатным флуктуациям. Для конечного пользователя высокая метрика AUC-PR гарантирует возможность динамической калибровки чувствительности системы без необходимости перестроения самого алгоритма.
+Because the optimal decision threshold depends strongly on the domain, threshold-independent measures are also used to compare architectures. A key measure is the area under the precision--recall curve (AUC-PR), which characterizes a model's ability to assign higher scores to true anomalies than to normal fluctuations. A high AUC-PR supports adjustment of system sensitivity without redesigning the underlying algorithm.
 
-\subsection{Метрики на уровне интервалов}
+\subsection{Range-based metrics}
 \label{subsec:range_based_metrics}
 
 \input{paragraphs/extras/point_adjustment_scheme.tex}
 
-Существенным ограничением поточечных метрик является их высокая чувствительность к совпадению границ детектируемых событий. В условиях производственной эксплуатации инциденты крайне редко сводятся к изолированным выбросам, чаще они формируют протяженные во времени сегменты \cite{bhatnagar2021merlion}. С точки зрения прикладных задач мониторинга первостепенное значение имеет своевременная фиксация самого аномального интервала, а не точное предсказание каждого дискретного отсчета внутри него. Тем не менее, классические функции оценки продолжают классифицировать неопознанные точки внутри уже обнаруженного инцидента как ложноотрицательные (False Negatives), что необоснованно занижает итоговую метрику алгоритма.
+A major limitation of point-wise metrics is their sensitivity to the exact boundaries of detected events. Production incidents are rarely isolated outliers; they usually span intervals~\cite{bhatnagar2021merlion}. In practical monitoring, detecting an anomalous interval promptly matters more than classifying every observation within it correctly. Yet conventional metrics count undetected points within an already detected incident as false negatives, potentially understating the detector's practical utility.
 
-Для преодоления данного искажения в исследованиях по оценке систем детекции \cite{xu2018unsupervised, hundman2018detecting} была введена концепция адаптивной оценки (Point Adjustment, PA). Допущение этого метода формулируется следующим образом: если предсказание классификатора превышает заданный порог хотя бы для одного наблюдения внутри эталонного аномального сегмента, весь инцидент считается успешно локализованным. При выполнении этого условия все точки, принадлежащие рассматриваемому интервалу, принудительно переводятся в категорию истинно-положительных срабатываний (True Positives).
+Point Adjustment (PA) was introduced to address this issue~\cite{xu2018unsupervised, hundman2018detecting}. If a classifier's prediction exceeds the threshold for at least one observation within a ground-truth anomalous segment, the entire incident is considered detected. All observations in that interval are then treated as true positives.
 
-Недостатком метрик PA является то, что они имеют смещение в сторону поощрения моделей, обнаруживающих длительные аномалии в большей степени, чем короткие. Метод Revised Point Adjustment \cite{hundman2018detecting} устраняет этот недостаток за счёт того, что принимает целый неправильно классифицированный аномальный интервал только за одну ложно отрицательную точку (Рис. \ref{fig:revised_point_adjustment}).
+PA metrics favor models that detect long anomalies over those that detect short ones. Revised Point Adjustment~\cite{hundman2018detecting} addresses this bias by counting each anomalous interval as a single evaluation unit, including one false negative for an entirely missed interval (Figure~\ref{fig:revised_point_adjustment}).
 
-Адаптивные метрики рассчитываются аналогично стандартным, но на скорректированных $(\hat{Y}, Y)$.
-Это позволяет приблизить оценку производительности алгоритмов к реальному восприятию дежурного инженера, которому важно реагировать на инцидент в целом, а не на отдельные шумные значения.
+Adjusted metrics are computed in the same way as conventional metrics, but on the adjusted $(\hat{Y}, Y)$. This makes evaluation closer to the perspective of an on-call engineer, who needs to respond to an incident as a whole rather than to individual noisy observations.
 
-Следует отметить, что метрики Accuracy и AUC-ROC, оказываются малоинформативными для исследуемой задачи из-за дисбаланса классов, поскольку аномалии являются редкими событиями. К примеру, тривиальный классификатор, предсказывающий $\hat{Y} = (1, \dots, 1)$, будет достигать высоких значений Accuracy, что не отражает его реальную пригодность для задачи.
+Accuracy and AUC-ROC are less informative for this task because anomalies are rare and classes are imbalanced. For example, a trivial classifier that predicts every observation as normal can achieve high accuracy without detecting any incidents.

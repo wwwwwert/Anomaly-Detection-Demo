@@ -1,238 +1,201 @@
-\section{Алгоритмы обнаружения аномалий во временных рядах}
+\section{Time Series Anomaly Detection Algorithms}
 \label{sec:algorithms}
 
-\subsection{Постановка задачи обнаружения аномалий}
+\subsection{Problem formulation}
 \label{subsec:math_problem}
 
 \begin{enumerate}
-   \item Пусть \(\mathcal{X} = \mathbb{R}^{T \times d}\) — пространство временных рядов фиксированной длины \(T\) с размерностью наблюдений \(d\) в каждый момент времени. В данном исследовании рассматривается \(d = 1\).
+   \item Let \(\mathcal{X} = \mathbb{R}^{T \times d}\) be the space of time series of fixed length \(T\), with observation dimension \(d\) at each time step. This study considers \(d = 1\).
 
-   Дан временной ряд
+   Given a time series
    \[
-   X = (x_1, x_2, \dots, x_T), \quad x_t \in \mathbb{R}^d, \quad X \in \mathcal{X}
+   X = (x_1, x_2, \dots, x_T), \quad x_t \in \mathbb{R}^d, \quad X \in \mathcal{X},
    \]
+   no parametric restrictions, such as a smooth trend or stationarity, are imposed on $X$. The algorithms must extract local structure from heterogeneous metrics using their historical values, since a monitoring system processes many time series from diverse sources.
 
-   На $X$ не накладывается параметрических ограничений (например, обязательного наличия гладкого тренда или стационарности) — алгоритмы должны извлекать локальную структуру из разнородных метрик, опираясь на их исторические значения. Это мотивировано тем, что система мониторинга обрабатывает достаточно много временных рядов из разнообразных источников.
+   \item Let \(\mathcal{Y} = \{0,1\}^{T}\) be the space of anomaly labels for time series of length \(T\).
 
-   \item Пусть \(\mathcal{Y} = \mathbb{R}^{T}\) — пространство разметки на аномалии для временных рядов фиксированной длины \(T\).
-
-   Обозначим бинарную разметку
+   Denote the binary labels by
    \[
    Y = (y_1, y_2, \dots, y_T), \quad y_t \in \{0, 1\},
    \]
+   where \(y_t = 1\) indicates that observation \(x_t\) is anomalous.
 
-   где \(y_t = 1\) означает, что наблюдение \(x_t\) является аномалией.
+   These labels are not defined analytically by a formula, inequality, or threshold rule. An expert, such as an on-call engineer, is assumed to decide whether a point or interval is anomalous based on visual or semantic analysis of the time series plot.
 
-   Эта разметка не задаётся аналитическим выражением (нет формулы, неравенства или порогового правила). Предполагается существование эксперта (например, дежурного инженера), который на основе визуального или семантического анализа графика временного ряда принимает решение: «является ли данная точка (или интервал) аномалией».
-
-   Таким образом, \(Y\) есть реализация неизвестной целевой функции, которая отражает перцептивное суждение эксперта.
+   Thus, \(Y\) is a realization of an unknown target function reflecting expert judgment:
    \[
-   \mathcal{E}: \mathcal{X} \to \mathcal{Y}
+   \mathcal{E}: \mathcal{X} \to \mathcal{Y}.
    \]
 
-   \item Требуется построить алгоритм, который по неразмеченному ряду \(X\) выдаёт вектор предсказаний. Для каждой точки временного ряда предсказанием является уверенность алгоритма в том, что точка принадлежит аномальному классу.
+   \item The objective is to construct an algorithm that maps an unlabeled series \(X\) to a prediction vector. For each observation, the prediction expresses the algorithm's confidence that it belongs to the anomalous class:
    \begin{align*}
-   &\mathcal{A}: \mathcal{X} \to \{0,1\}^T \\
-   &\mathcal{A}(X) = \hat{Y} \\
-   &\hat{Y} = (\hat{y}_1, \hat{y}_2, \dots, \hat{y}_T), \quad \hat{y}_t \in \mathbb{R}, \hat{y}_t > 0
+   &\mathcal{A}: \mathcal{X} \to \mathbb{R}_+^T, \\
+   &\mathcal{A}(X) = \hat{Y}, \\
+   &\hat{Y} = (\hat{y}_1, \hat{y}_2, \dots, \hat{y}_T), \quad \hat{y}_t \in \mathbb{R}_+.
    \end{align*}
 
-   Пусть задана метрика качества \(\rho: (\hat{Y}, Y) \to \mathbb{R}_+ \), где \(Y = \mathcal{E}(X)\).
-   В качестве \(\rho\) может использоваться, например, площадь под PR-кривой (AUC-PR) или \(F_1\)-мера.
+   Let \(\rho: (\hat{Y}, Y) \to \mathbb{R}_+\) be a performance metric, where \(Y = \mathcal{E}(X)\). Examples include area under the precision--recall curve (AUC-PR) and the \(F_1\)-score.
 
-   Целью является максимизация математического ожидания этой метрики по совместному распределению входного ряда \(X\) и экспертной разметки \(Y\):
-
+   The goal is to maximize the expected metric over the joint distribution of the input series \(X\) and expert labels \(Y\):
    \[
-   \mathbb{E}_{(X,Y) \sim P}\bigl[\,\rho(\hat{Y},\,Y)\bigr] \;\to\; \max_{\mathcal{A}}.
+   \mathbb{E}_{(X,Y) \sim P}\bigl[\rho(\hat{Y},Y)\bigr] \;\to\; \max_{\mathcal{A}}.
    \]
 
-   Поскольку в данном исследовании рассматривается конкретный набор временных рядов (см. раздел \ref{subsec:datasets}) \( \mathcal{D}: \{(X^{(j)}, Y^{(j)})\}_{j=1}^M\) с фиксированной экспертной разметкой, математическое ожидание заменяется эмпирическим средним, и задача сводится к максимизации значения метрики качества на этом наборе:
-
+   This study uses a fixed collection of time series with expert labels (Section~\ref{subsec:datasets}), \(\mathcal{D} = \{(X^{(j)}, Y^{(j)})\}_{j=1}^M\). The expectation is therefore replaced by an empirical mean:
    \[
-   \frac{1}{M}\sum_{j=1}^M \rho\bigl(\mathcal{A}(X^{(j)}),\,Y^{(j)}\bigr) \;\to\; \max_{\mathcal{A}}.
+   \frac{1}{M}\sum_{j=1}^M \rho\bigl(\mathcal{A}(X^{(j)}),Y^{(j)}\bigr) \;\to\; \max_{\mathcal{A}}.
    \]
 
-   Алгоритм не имеет этапа предварительного обучения на подмножестве \( \mathcal{D} \).
-
-   Разметка \(Y^{(j)}\) применяется только для вычисления метрики качества  \( \rho \).
-
+   The algorithm has no prior training stage on a subset of \(\mathcal{D}\). Labels \(Y^{(j)}\) are used only to compute the performance metric \(\rho\).
 \end{enumerate}
 
-
-\subsection{Методология обнаружения аномалий}
+\subsection{Anomaly detection methodology}
 \label{subsec:z_test}
 
-Для того, чтобы решить поставленную задачу и корректно сравнивать различные алгоритмы
-в текущем исследовании предлагается новый метод определения аномалий и построения доверительного интервала $C(\tau)$ на основе $z$-теста.
-Имеем временной ряд $X = (x_1, \dots, x_T)$. Рассмотрим, как строится предсказание для произвольной прогнозирующей модели $\mathcal{A}$.
+To address this problem and compare algorithms consistently, this study uses a common anomaly detection procedure and confidence interval $C(\tau)$ based on a $z$-test. Given $X = (x_1, \dots, x_T)$, predictions from an arbitrary forecasting model $\mathcal{A}$ are constructed as follows:
 \begin{enumerate}
     \renewcommand{\labelitemi}{--}
     \setlength{\itemsep}{0pt}
-    \item Модель $\mathcal{A}$ обучается на временном ряде $X$ в \textit{unsupervised} режиме (например, для авторегрессионной модели $\mathcal{A}$ на прогнозирование следующего значения по окну предыдущих).
-    \[ \mathcal{A}_X = Learn(\mathcal{A}, X) \]
-    \item Строится прогноз $\hat{X}$ ожидаемого значения в каждой точке временного ряда $X$.
-    \[ \hat{X} = \mathcal{A}_X (X) = (\hat{x}_1, \dots, \hat{x}_T) \]
-    \item Вычисляются остатки $r_i = y_i - \hat{y}_i$ - на сколько предсказания отходят от реальных наблюдений. Полагается, что остатки распределены нормально $r \sim \mathcal{N}(0, \sigma^2)$ \cite{box2015time}.
-    \item Рассчитываются $z$-оценки для каждой точки.
-    \[ z_i = \frac{|r_i|}{\sigma}, \]
-    где $z_i \sim \mathcal{HN}(0,1)$ --- стандартное полунормальное распределение.
-    \item Тест: точка аномальна, если $z_t > \tau$ (по умолчанию $\tau = 3$). Вероятность выхода значения за пределы 3-сигма интервала (99.7\% вероятности для стандартного полунормального распределения) крайне мала, точка считается аномальной.
-    \item Строится доверительный интервал $C(\tau)$ для $X$
-    \[ C_t(\tau) = [\hat{y}_t - \tau \sigma, \quad \hat{y}_t + \tau \sigma] \]
-    Получаем, что аномальные наблюдения соответствуют точкам, где исходный временной ряд выходит за доверительный интервал (Рис. \ref{fig:z_test_example}).
-
-    Уверенностью модели считается $\hat{Y} = (z_1, \dots, z_T)$.
+    \item Fit $\mathcal{A}$ to $X$ in an \textit{unsupervised} manner. For example, an autoregressive model predicts the next observation from a window of preceding values:
+    \[ \mathcal{A}_X = Learn(\mathcal{A}, X). \]
+    \item Predict the expected value at each time step:
+    \[ \hat{X} = \mathcal{A}_X(X) = (\hat{x}_1, \dots, \hat{x}_T). \]
+    \item Compute residuals $r_i = x_i - \hat{x}_i$, the deviations between observations and predictions. Assume normally distributed residuals, $r \sim \mathcal{N}(0,\sigma^2)$~\cite{box2015time}.
+    \item Compute the $z$-score of each observation:
+    \[ z_i = \frac{|r_i|}{\sigma}. \]
+    Under the assumption above, $z_i \sim \mathcal{HN}(0,1)$, the standard half-normal distribution.
+    \item Classify a point as anomalous if $z_t > \tau$ (default $\tau = 3$). Approximately 99.7\% of the half-normal probability mass lies below 3, so exceeding this threshold is unlikely under the assumed residual distribution.
+    \item Construct the confidence interval for $X$:
+    \[ C_t(\tau) = [\hat{x}_t - \tau\sigma, \quad \hat{x}_t + \tau\sigma]. \]
+    Anomalies are observations outside this interval (Figure~\ref{fig:z_test_example}). The model's continuous confidence scores are $\hat{Y} = (z_1, \dots, z_T)$.
 \end{enumerate}
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.9\textwidth]{z_test.png}
-\caption{Пример детекции аномалий с помощью $z$-теста. Верхний график: исходный временной ряд (\textit{Series 1}), доверительный интервал (\textit{Forecast}, голубая область) и найденные аномалии (\textit{Anomalies}, красные точки). Нижний график: $z$-оценки отклонений (\textit{Anomaly Scores}, зеленая линия) и пороговое значение (\textit{Threshold}, красная линия).}
+    \caption{Anomaly detection using the $z$-test. Top: the original time series (\textit{Series 1}), confidence interval (\textit{Forecast}, blue region), and detected anomalies (\textit{Anomalies}, red dots). Bottom: deviation $z$-scores (\textit{Anomaly Scores}, green line) and the threshold (\textit{Threshold}, red line).}
     \label{fig:z_test_example}
 \end{figure}
 
-Временной ряд $X$ может содержать выбросы, которые смещают оценку дисперсии при наивном вычислении $\sigma = \sqrt{\frac{r^2}{T}}$ (из предположения, что $\mathbb{E}(r) = 0$). Поэтому, для корректной оценки $\sigma$ используется MAD:
-\[ \sigma = \frac{\text{median}(|r|)}{\Phi^{-1}(0.75)}, \quad \Phi^{-1}(0.75) \approx 0.67449 \]
+Outliers in $X$ can bias the naive estimate $\sigma = \sqrt{\frac{1}{T}\sum_{i=1}^T r_i^2}$, which assumes $\mathbb{E}(r)=0$. A robust MAD-based estimate is therefore used:
+\[ \sigma = \frac{\operatorname{median}(|r|)}{\Phi^{-1}(0.75)}, \quad \Phi^{-1}(0.75) \approx 0.67449. \]
 
-\subsection{Базовые архитектуры моделей}
+\subsection{Core model architectures}
 \label{subsec:base_models_ar_stl}
 
-Перед применением z-теста необходимо спрогнозировать ожидаемое значение в каждой точке временного ряда. В качестве базовой модели $\mathcal{A}$ можно использовать произвольный алгоритм, предложенный в предыдущих исследованиях \cite{ren2019time, li2020anomalymediff, taylor2018forecasting, das2023decoder}. В этой работе предлагаются два новых метода на основе авторегрессии и сезонной декомпозиции.
+Before applying the $z$-test, the expected value must be predicted at every time step. Any forecasting algorithm from prior work can serve as the base model $\mathcal{A}$~\cite{ren2019time, li2020anomalymediff, taylor2018forecasting, das2023decoder}. This work proposes two methods based on autoregression and seasonal decomposition.
 
-\subsubsection{Стабильная авторегрессия}
+\subsubsection{Stable autoregression}
 \label{subsubsec:stable_ar}
 
-Классическая авторегрессионная модель (AR) предполагает, что наблюдаемый временной ряд подчиняется линейной зависимости от предыдущих значений \cite{box2015time}:
+A conventional autoregressive (AR) model assumes a linear dependence on preceding observations~\cite{box2015time}:
 \[
 x_t = c + \sum_{i=1}^{p} \phi_i x_{t-i} + \varepsilon_t,\quad \varepsilon_t \sim \mathcal{N}(0,\sigma^2),
 \]
-где $p$ – порядок модели, $\phi_i$ – коэффициенты, $c$ – константа, $\varepsilon_t$ - шум.
-Оценка коэффициентов методом наименьших квадратов (или максимального правдоподобия) чувствительна к выбросам: даже единичная аномалия может существенно исказить параметры модели. Особенно это критично, когда аномалия длится дольше, чем контекст (порядок) модели. Это приводит такому явлению как «переобучение под аномалию» и визуально негладкому доверительному интервалу (Рис. \ref{fig:ar_unstable}).
+where $p$ is the model order, $\phi_i$ are coefficients, $c$ is a constant, and $\varepsilon_t$ is noise. Least-squares or maximum-likelihood coefficient estimation is sensitive to outliers: even one anomaly may substantially distort the model parameters. This is particularly problematic when an anomaly lasts longer than the model's context window. The model then adapts to the anomaly, producing an irregular confidence interval (Figure~\ref{fig:ar_unstable}).
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.5\textwidth]{ar_unstable.png}
-\caption{Влияние выбросов на устойчивость прогнозов AR-модели.
-Падение значений временного ряда демонстрирует чувствительность модели к аномалиям. В результате переобучения авторегрессии аномальными точками определяются только первые несколько значений из общего падения.}
+    \caption{Outliers affect the stability of AR forecasts. During a drop in the time series, the model adapts to the anomalous values and flags only the first few observations of the drop.}
     \label{fig:ar_unstable}
 \end{figure}
 
+To address this limitation, we propose \textit{stable autoregression}. Its key idea is to introduce a hidden state $h_t$ that reduces the influence of observations likely to be anomalous, preventing the model from adapting to an outlier.
 
-Для устранения этого недостатка предлагается \textit{стабильная авторегрессия}. Основная идея — ввести скрытое состояние $\tilde{x}_t$, которое модифицирует прогноз в точках с высокой вероятностью аномалии, не позволяя модели «подстраиваться» под выброс.
+Let $X = (x_1,\dots,x_T)$ have sample mean $\mu$ and sample standard deviation $\sigma$. The algorithm operates on the normalized series $u_t = (x_t-\mu)/\sigma$. For an AR model of order $p$, the forecast $\hat{u}_t$ and hidden state $h_t$ are computed as follows.
 
-Пусть ряд $X = (x_1,\dots,x_T)$ имеет выборочное среднее $\mu$ и выборочное стандартное отклонение $\sigma$.
-Алгоритм работает в нормализованном пространстве, нормализованный ряд $u_t = (x_t - \mu)/\sigma$.
-Для авторегрессии порядка $p$ строится прогноз $\hat{u}_t$ и скрытое состояние $h_t$ следующим образом.
-
-Начальные $p$ значений заполняются фактическими нормализованными наблюдениями: $h_t = u_t$ для $t\leqslant p$.
-Для каждого $t > p$:
+Initialize the first $p$ states with the actual normalized observations: $h_t = u_t$ for $t\leqslant p$. For every $t > p$:
 \begin{enumerate}
     \renewcommand{\labelitemi}{--}
     \setlength{\itemsep}{0pt}
-    \item Прогноз по авторегрессионной модели (коэффициенты $\phi_i$ и константа $c$ нормализованы):
+    \item Compute the AR forecast using normalized coefficients and intercept:
     \[
     \hat{u}_t = c' + \sum_{i=1}^{p} \phi'_i h_{t-i},
     \]
-    где $c' = (c - \mu(1-\sum\phi_i))/\sigma$, \quad $\phi'_i = \phi_i$.
-    \item Вычисляется $z$-оценка для фактического значения $u_t$ относительно прогноза: $z = (u_t - \hat{u}_t)/\sigma_{\text{res}}$, где $\sigma_{\text{res}}$ – текущая оценка остаточного стандартного отклонения в окне значений $p$ в нормализованном виде.
-    \item Рассчитывается коэффициент аномальности
+    where $c' = (c-\mu(1-\sum\phi_i))/\sigma$ and $\phi'_i = \phi_i$.
+    \item Compute the signed $z$-score of $u_t$ relative to the forecast: $z = (u_t-\hat{u}_t)/\sigma_{\text{res}}$, where $\sigma_{\text{res}}$ is the current residual standard deviation estimate for the context window of $p$ observations in normalized units.
+    \item Compute an anomaly coefficient:
     \[
-    r = \frac{0.5 z^2 + \log\sqrt{2\pi}}{S \cdot \gamma},
+    r = \frac{0.5z^2 + \log\sqrt{2\pi}}{S\cdot\gamma},
     \]
-    где $\gamma$ – параметр чувствительности, $S = \sigma_{\text{res}} / \sigma_{\text{res}}^{(0)}$.
+    where $\gamma$ controls sensitivity and $S = \sigma_{\text{res}}/\sigma_{\text{res}}^{(0)}$.
+    The weight $w = 1/(1+r)$ lies in $(0,1)$ and approaches zero for a strong anomaly.
+    \item Update the hidden state as a weighted average of the forecast and observation:
+    \[
+    h_t = \hat{u}_t(1-w) + u_tw.
+    \]
+    The expected value used to construct the confidence interval remains $\hat{u}_t$; the hidden state is used for subsequent forecasts.
+    \item Update the residual standard deviation:
+    \[
+    \sigma_{\text{res}} \leftarrow \alpha\sigma_{\text{res}} + (1-\alpha)\left(\sigma_{\text{res}}^{(0)} + \frac{|\hat{u}_t-\hat{u}_{t-1}|}{3}(1-w)\right).
+    \]
+    This increases uncertainty around abrupt trend changes and smooths variation in the forecast interval over the context window.
 
-    Вес $w = 1/(1+r)$ лежит в интервале $(0,1)$ и близок к нулю при сильной аномалии.
-    \item Скрытое состояние обновляется как взвешенное среднее прогноза и реального значения:
+    The initial residual standard deviation in normalized units, $\sigma_{\text{res}}^{(0)}$, is computed once at the start:
     \[
-    h_t = \hat{u}_t (1-w) + u_t w.
+    \sigma_{\text{res}}^{(0)} = \frac{\operatorname{std}(X-\hat{X}_{\text{AR}})}{\operatorname{std}(X)}.
     \]
-    При этом само ожидаемое значение остаётся равным прогнозу $\hat{u}_t$ (для построения доверительного интервала), а скрытое состояние используется для последующих прогнозов.
-    \item Текущая $\sigma_{\text{res}}$ перерассчитывается:
-    \[
-    \sigma_{\text{res}} \leftarrow \alpha \sigma_{\text{res}} + (1-\alpha)\left(\sigma_{\text{res}}^{(0)} + \frac{|\hat{u}_t - \hat{u}_{t-1}|}{3}(1-w)\right),
-    \]
-    что позволяет увеличивать неопределённость в областях резкого изменения тренда и уменьшать дисперсию предсказаний в окне $p$ («гладкий доверительный интервал»).
-
-    Величина $\sigma_{\text{res}}^{(0)}$ — это начальное остаточное стандартное отклонение в нормализованном пространстве. Она вычисляется один раз в начале работы алгоритма:
-    \[
-    \sigma_{\text{res}}^{(0)} = \frac{\operatorname{std}(X - \hat{X}_{\text{AR}})}{\operatorname{std}(X)}
-    \]
-    Данное значение служит базовым уровнем неопределённости: при отсутствии аномалий текущая оценка $\sigma_{\text{res}}$ стремится к $\sigma_{\text{res}}^{(0)}$, а при резких изменениях ряда может временно увеличиваться, после чего возвращается к базовому уровню.
+    It provides a baseline uncertainty level. Without anomalies, $\sigma_{\text{res}}$ approaches $\sigma_{\text{res}}^{(0)}$. Abrupt changes can temporarily increase it, after which it returns to the baseline.
 \end{enumerate}
 
-Стандартное отклонение рассчитывается отдельно в каждой точке. После обработки всего ряда прогнозы $\hat{x}_t = \hat{u}_t \sigma + \mu$ и адаптивные стандартные отклонения $(\sigma_{\text{res}}^{(0)}, \dots, \sigma_{\text{res}}^{(T-1)})$ подставляются в $z$-тест (раздел \ref{subsec:z_test}).
+The standard deviation is estimated separately at every time step. After processing the series, forecasts $\hat{x}_t = \hat{u}_t\sigma + \mu$ and adaptive residual standard deviations, converted back to the original units by multiplying by $\sigma$, are passed to the $z$-test (Section~\ref{subsec:z_test}).
 
-Чем ниже параметр $\gamma$, тем устойчивее авторегрессия (пример, Рис. \ref{fig:ar_stable}).
-При слишком высоком $\gamma$ алгоритм становится неотличимым от обычной AR. Эксперименты показали, что оптимальное значение параметра $\gamma = 1$.
+A smaller $\gamma$ makes the autoregression more stable (Figure~\ref{fig:ar_stable}). At very large $\gamma$, the algorithm approaches conventional AR. Experiments found $\gamma = 1$ to be the best setting.
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.5\textwidth]{ar_stable.png}
-\caption{\textit{Стабильная авторегрессия} не переобучается под аномальные значения.}
+    \caption{\textit{Stable autoregression} avoids adapting to anomalous observations.}
     \label{fig:ar_stable}
 \end{figure}
 
-Стабильная авторегрессия эффективна для резких аномалий и изменений дисперсии значений (внезапного шума): например, скачках загрузки CPU, росту доли ошибок в обработке запросов.
+Stable autoregression is effective for abrupt anomalies and changes in variance, such as CPU usage spikes or increases in request error rates.
 
-
-\subsubsection{Сезонная декомпозиция}
+\subsubsection{Seasonal decomposition}
 \label{subsubsec:seasonal_decomp}
 
-Для обнаружения аномалий, связанных с нарушением сезонной структуры или тренда, используется алгоритм, основанный на идее MEDIFF \cite{li2020anomalymediff}. В отличие от классического STL \cite{cleveland1979robust}, здесь применяется робастная медианная фильтрация без вычислительно затратного LOESS. Алгоритм включает следующие шаги.
-
+An algorithm inspired by MEDIFF~\cite{li2020anomalymediff} detects anomalies that disrupt seasonality or trend. Unlike conventional STL~\cite{cleveland1979robust}, it uses robust median filtering without computationally expensive LOESS. The algorithm consists of the following steps:
 \begin{enumerate}
     \renewcommand{\labelitemi}{--}
     \setlength{\itemsep}{0pt}
-    \item
-    Из временного ряда \(x_t\) вычитается линейный тренд \(\mu_t = a + bt\), найденный методом наименьших квадратов:
-    \(
-    \tilde{x}_t = x_t - \mu_t.
-    \)
-
-    \item
-    Сезонная компонента \(s_t\) вычисляется по принципу MEDIFF \cite{li2020anomalymediff}: для каждой фазы \(i = 0,\dots,\ell_s-1\) берётся медиана значений \(\tilde{x}_t\), расположенных в аналогичных фазах всех исторических сезонов, с учётом локальной окрестности \(w_s\):
+    \item Subtract a linear trend \(\mu_t = a+bt\), fitted by least squares, from the series:
+    \(\tilde{x}_t = x_t-\mu_t.\)
+    \item Estimate the seasonal component \(s_t\) following MEDIFF~\cite{li2020anomalymediff}. For each phase \(i=0,\dots,\ell_s-1\), take the median of \(\tilde{x}_t\) at corresponding phases across historical seasons, including a local neighborhood of width \(w_s\):
     \[
-    s[k] = \operatorname{median}\Bigl(\bigcup_{i=0}^{n_s-1}\bigcup_{j=-w_s}^{w_s} \tilde{x}[k \pm i\ell_s + j]\Bigr),
+    s[k] = \operatorname{median}\Bigl(\bigcup_{i=0}^{n_s-1}\bigcup_{j=-w_s}^{w_s}\tilde{x}[k\pm i\ell_s+j]\Bigr),
     \]
-    где \(n_s\) — общее количество доступных сезонов, а параметр \(w_s\) задаёт ширину локальной окрестности. Введение \(w_s\) продиктовано природой телеметрических данных: в реальной эксплуатации поведенческие паттерны подвержены временным сдвигам (например, суточный нагрузочный пик может блуждать в диапазоне от 11:45 до 12:15), и расширение локального окна позволяет нивелировать фазовые смещения.
-
-    \item
-    Вычисление остатков:
-    \(
-    r_t = x_t - \mu_t - s_t.
-    \)
-
-    \item
-    Адаптивная сезонная оценка дисперсии: для каждой фазы \(i\) вычисляется робастное стандартное отклонение \(\sigma_i^{\text{seas}}\). Получаем \(\sigma_t^{\text{seas}}\) повторением \(\sigma_i^{\text{seas}}\).
-
-    \item Прогнозы $\hat{x}_t = \mu_t + s_t$ и оценка дисперсии \(\sigma_t^{\text{seas}}\) подставляются в $z$-тест (раздел \ref{subsec:z_test}).
+    where \(n_s\) is the number of available seasons and only valid indices are used. The neighborhood accommodates phase shifts common in telemetry: for example, a daily load peak may move between 11:45 and 12:15.
+    \item Compute residuals:
+    \(r_t = x_t-\mu_t-s_t.\)
+    \item Estimate a robust seasonal standard deviation \(\sigma_i^{\text{seas}}\) for each phase \(i\), then repeat these estimates to obtain \(\sigma_t^{\text{seas}}\).
+    \item Pass forecasts $\hat{x}_t = \mu_t+s_t$ and scale estimates \(\sigma_t^{\text{seas}}\) to the $z$-test (Section~\ref{subsec:z_test}).
 \end{enumerate}
 
+Residual variance can differ across seasonal phases; nighttime variation may be lower than daytime variation. We therefore use an \textit{adaptive seasonal variance} based on robust statistics computed separately for each phase \(i\).
 
-На практике дисперсия остатков может различаться в разных фазах сезона (например, ночью разброс ниже, чем днём). Поэтому предлагается \textit{адаптивная сезонная дисперсия}, вычисляемая отдельно для каждой фазы \(i\) на основе устойчивых статистик.
-
-Для каждого сезона $p = 0, \dots, \lfloor T/\ell_s\rfloor$ и фазы $i = 0,\dots,\ell_s-1$ формируется локальное множество индексов
+For each season $p = 0,\dots,\lfloor T/\ell_s\rfloor$ and phase $i=0,\dots,\ell_s-1$, define the local index set
 \[
-\mathcal{I}_{i,p} = \bigl\{ p\ell_s + ((i+j)\bmod\ell_s) \;\big|\; j=-w,\dots,w \bigr\} \cap [0,T-1].
+\mathcal{I}_{i,p} = \bigl\{p\ell_s+((i+j)\bmod\ell_s)\;\big|\;j=-w,\dots,w\bigr\}\cap[0,T-1].
 \]
-Вычисляется стандартное отклонение остатков на $\mathcal{I}_{i,p}$: $\hat\sigma_{i,p} = \operatorname{std}(\{r_k : k\in\mathcal{I}_{i,p}\})$.
-Из совокупности $\{\hat\sigma_{i,p}\}_p$ исключаются значения, превышающие $80\%$ перцентиль. Робастная оценка дисперсии для фазы $i$:
+Compute the residual standard deviation on this set: $\hat\sigma_{i,p} = \operatorname{std}(\{r_k:k\in\mathcal{I}_{i,p}\})$. Remove values above the 80th percentile of $\{\hat\sigma_{i,p}\}_p$. The robust estimate for phase $i$ is
 \[
 \sigma_i^{\text{seas}} =
 \begin{cases}
-\operatorname{median}\bigl(\{\hat\sigma_{i,p} : \hat\sigma_{i,p} \leqslant Q_{0.8}\}\bigr), & \text{если множество непусто},\\
-\operatorname{MAD}(r_t) / \Phi^{-1}(0.75), & \text{иначе}.
+\operatorname{median}\bigl(\{\hat\sigma_{i,p}:\hat\sigma_{i,p}\leqslant Q_{0.8}\}\bigr), & \text{if the set is nonempty},\\
+\operatorname{MAD}(r_t)/\Phi^{-1}(0.75), & \text{otherwise}.
 \end{cases}
 \]
-Общий вектор оценок дисперсии $\sigma_t^{\text{seas}}$ получается периодическим продолжением (повторением) $\sigma_i^{\text{seas}}$ $T/\ell_s$ раз (пример, Рис. \ref{fig:stl_dynamic_std}).
+The full vector $\sigma_t^{\text{seas}}$ is obtained by periodically repeating $\sigma_i^{\text{seas}}$ to cover the series (Figure~\ref{fig:stl_dynamic_std}).
 
-Размер сезона $\ell_s$ может задаваться пользователем вручную (час, день, неделя) или определяться автоматически с помощью максимизации автокорреляции временного ряда.
+The season length $\ell_s$ can be specified manually (an hour, day, or week) or estimated automatically by maximizing the time series autocorrelation.
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.8\textwidth]{stl_dynamic_std.png}
-\caption{\textit{Сезонная декомпозиция} строит динамический доверительный интервал.}
+    \caption{\textit{Seasonal decomposition} produces a dynamic confidence interval.}
     \label{fig:stl_dynamic_std}
 \end{figure}
 
-Предложенный алгоритм сезонной декомпозиции продемонстрировал высокую эффективность на временных рядах, характеризующихся устойчивой периодической структурой. К таким рядам относятся метрики сетевого трафика с суточной цикличностью, а также показатели пользовательской активности (количество заказов, просмотров страниц). Применение адаптивной сезонной дисперсии позволяет выявлять аномалии двух типов: нарушения регулярной сезонной структуры (отсутствие ожидаемого пика, сдвиг фазы колебаний) и отклонения от тренда.
+The proposed seasonal decomposition algorithm performs well on time series with stable periodic structure, including network traffic with daily cycles and user activity metrics such as orders or page views. Adaptive seasonal variance supports detection of both disruptions to seasonal structure (a missing expected peak or a phase shift) and deviations from the trend.

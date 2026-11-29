@@ -1,36 +1,36 @@
-\section{Результаты экспериментов}
+\section{Experimental Results}
 \label{sec:results}
 
 \input{paragraphs/extras/benchmark_results_table.tex}
 
-\subsection{Общие результаты оценки алгоритмов}
+\subsection{Overall evaluation results}
 \label{subsec:general_results}
 
-Результаты скоринга (Табл. \ref{table:benchmark_results_table}) эмпирически подтверждают выводы индустриального бенчмарка TimeSeriesBench \cite{si2024timeseriesbench}: в режиме \textit{unsupervised stateless} классические статистические подходы не уступают сложным нейросетевым архитектурам. Тяжеловесная \textit{foundation model} TimesFM \cite{das2023decoder} без дообучения под конкретный ряд показывает $\text{F}_1^{\text{best}}$ в два-три раза ниже статистических методов, увеличивая при этом время обработки ряда на порядок (например, 17,7 секунд против 1,5 секунд у авторегрессии на наборе AIOPS). Это означает, что выделения локального контекста достаточно для анализа большинства промышленных метрик.
+The scores in Table~\ref{table:benchmark_results_table} are consistent with the findings of the industrial TimeSeriesBench benchmark~\cite{si2024timeseriesbench}: in an \textit{unsupervised, stateless} setting, classical statistical methods can match complex neural architectures. Without per-series fine-tuning, the TimesFM foundation model~\cite{das2023decoder} achieves $F_1^{best}$ scores two to three times lower than statistical methods on several datasets, while taking roughly an order of magnitude longer to process a series (for example, 17.7 seconds versus 1.5 seconds for autoregression on AIOPS). These results suggest that local context is sufficient for analyzing many production metrics.
 
-Ключевым результатом эксперимента является устойчивое превосходство предложенной стабильной авторегрессии над базовой моделью. Введение скрытого состояния и робастных оценок дисперсии (раздел \ref{subsubsec:stable_ar}) успешно устранило переобучение под аномальные значения, что обеспечило рост целевой метрики — в частности, с 0,91 до 0,95 на наборе Yahoo и с 0,64 до 0,71 на NAB. Одновременно улучшился баланс между точностью и полнотой, что на практике означает снижение числа ложных срабатываний без потери реальных инцидентов.
+A key result is the improvement of stable autoregression over the baseline on several datasets. Introducing a hidden state and robust scale estimates (Section~\ref{subsubsec:stable_ar}) reduces adaptation to anomalous values and improves the target metric, notably from 0.91 to 0.95 on Yahoo and from 0.64 to 0.71 on NAB. The improvement is not uniform: AIOPS shows a slight decrease and WSD shows no change. Precision and recall also vary by dataset; their joint improvement on Yahoo suggests fewer false alarms without sacrificing incident coverage in that setting.
 
-Часть рассмотренных базовых решений была отсеяна по инженерным соображениям. Prophet \cite{taylor2018forecasting} продемонстрировал выраженную нестабильность при смене предметной области (падение $\text{F}_1^{\text{best}}$ до 0,23 на наборе TODS) в сочетании с неприемлемо высокими требованиями к вычислительным ресурсам. Spectral Residual \cite{ren2019time} показал конкурентное качество и высокую скорость, однако оперирует в частотном пространстве, из-за чего для него невозможно построить наглядный доверительный интервал в исходных значениях метрики — а это нарушает требование интерпретируемости (раздел \ref{subsec:requirements}).
+Some baselines were ruled out for engineering reasons. Prophet~\cite{taylor2018forecasting} showed substantial domain sensitivity ($F_1^{best}$ falls to 0.23 on TODS) and prohibitively high computational cost. Spectral Residual~\cite{ren2019time} was fast and competitive, but operates in the frequency domain and does not directly provide a visually interpretable confidence interval in the original metric units, conflicting with the interpretability requirement (Section~\ref{subsec:requirements}).
 
-Таким образом, в качестве основных кандидатов для развертывания в промышленной среде были отобраны два алгоритма: стабильная авторегрессия и сезонная декомпозиция. Именно они продемонстрировали оптимальный баланс между точностью идентификации отклонений и вычислительной эффективностью, а также математически поддерживают построение доверительных интервалов, что критически важно для визуальной аргументации генерируемых оповещений конечным пользователям.
+Stable autoregression and seasonal decomposition were therefore selected as the principal deployment candidates. They offer a practical balance of detection performance and computational efficiency, while supporting confidence intervals that help users interpret generated alerts.
 
-\subsection{Сценарии применения выбранных алгоритмов}
+\subsection{Use cases for the selected algorithms}
 \label{subsec:usage_scenarios}
 
-Подход на базе стабильной авторегрессии показывает наибольшую эффективность при мониторинге инфраструктурной телеметрии, такой как утилизация вычислительных мощностей, задержки (время отклика) и интенсивность запросов. Подобные временные ряды, как правило, лишены выраженной суточной цикличности, однако для них характерны локальные сдвиги тренда и скачкообразные изменения базового уровня. Благодаря фиксированному окну наблюдения авторегрессионная модель способна оперативно адаптироваться к новым диапазонам штатных значений (что часто наблюдается после выпуска обновления сервиса или изменения размеров кластера). Интегрированный механизм стабилизации, в свою очередь, предотвращает переобучение метода: при возникновении выброса базовый прогноз остается устойчивым, в то время как границы доверительного интервала адаптивно раздвигаются пропорционально уровню шума. Подобная логика работы позволяет гарантированно регистрировать продолжительные системные сбои (рисунок \ref{fig:ar_example}).
+Stable autoregression is particularly effective for infrastructure telemetry, including resource utilization, latency, and request rates. These time series often lack strong daily cycles but exhibit local trend shifts and abrupt changes in baseline level. A fixed context window lets an AR model adapt to new normal ranges, such as those following a service release or a cluster resize. The stabilization mechanism limits adaptation to outliers: the baseline forecast remains stable while confidence bounds adjust to noise levels. This helps detect prolonged system failures (Figure~\ref{fig:ar_example}).
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=1\textwidth]{ar_example.png}
-\caption{Идентификация резких выбросов алгоритмом \textit{стабильной авторегрессии}.}
+    \includegraphics[width=\textwidth]{ar_example.png}
+    \caption{Detection of abrupt outliers using \textit{stable autoregression}.}
     \label{fig:ar_example}
 \end{figure}
 
-В свою очередь, применение алгоритма сезонной декомпозиции оптимально подходит для мониторинга бизнес-метрик и показателей пользовательской активности. Динамика числа оформленных заказов, количества новых регистраций или суммарного объема трафика традиционно обладает строгой внутридневной либо недельной периодичностью. Поскольку авторегрессионные парадигмы базируются преимущественно на недавней истории наблюдений, они склонны игнорировать контекстуальные аномалии — к примеру, локальное снижение значений в часы предполагаемых пиковых нагрузок. Метод сезонной декомпозиции успешно нивелирует данный недостаток за счет явного извлечения структурного цикла и формирования обобщенного доверительного интервала для всего сезонного профиля. В результате обеспечивается возможность оперативно выявлять искажения глобальной формы временного ряда (рисунок \ref{fig:stl_example}).
+Seasonal decomposition is well suited to business metrics and user activity. Orders, new registrations, and total traffic commonly follow daily or weekly cycles. Autoregressive approaches rely mainly on recent observations and can miss contextual anomalies, such as a local decline during an expected peak. Seasonal decomposition explicitly extracts the recurring pattern and builds a confidence interval for the seasonal profile, making deviations in the overall time series shape easier to detect (Figure~\ref{fig:stl_example}).
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=1\textwidth]{stl_example.png}
-\caption{Выявление аномального повышения метрики методом \textit{сезонной декомпозиции}.}
+    \includegraphics[width=\textwidth]{stl_example.png}
+    \caption{Detection of an anomalous metric increase using \textit{seasonal decomposition}.}
     \label{fig:stl_example}
 \end{figure}

@@ -1,79 +1,66 @@
-\section{Интеграция. Алерт \textquotedblleft Аномалии\textquotedblright }
+\section{Integration: The ``Anomalies'' Alert}
 \label{sec:integration}
 
-\subsection{Python библиотека}
+\subsection{Python library}
 \label{subsec:python_library}
 
-В рамках данной работы была разработана библиотека \textit{anomaly\_detection} на языке Python, которая реализует методологии, описанные в разделе \ref{sec:algorithms}. Библиотека соответствует требованию stateless, что позволяет обернуть её в микросервис, который принимает временные ряды из любого источника и возвращает предсказания.
+The \textit{anomaly\_detection} Python library implements the methods described in Section~\ref{sec:algorithms}. Its stateless design allows it to be wrapped in a microservice that accepts time series from any source and returns predictions.
 
 \input{paragraphs/extras/anomaly_detection_scheme.tex}
 
-Процесс детекции аномалий на временном ряде в библиотеке включает следующие шаги (Рис. \ref{fig:anomaly_detection_scheme}):
-
+The library's time series anomaly detection pipeline consists of the following steps (Figure~\ref{fig:anomaly_detection_scheme}):
 \begin{enumerate}
     \renewcommand{\labelitemi}{--}
     \setlength{\itemsep}{0pt}
-    \item \textbf{Валидация входных данных:}
-   На вход библиотека принимает объект, содержащий обязательные колонки с временными метками и значениями. Производится проверка на наличие пропусков и корректность типов данных.
-
-    \item \textbf{Преобразования данных:}
-   Восстановление равномерной гранулярности временного ряда и представление во внутренней структуре данных.
-
-    \item \textbf{Предобработка:}
-   Применяются заданные пользователем преобразования (например, нормализация, вычисление скользящих средних).
-
-    \item \textbf{Детекция аномалий:}
-   Это ядро библиотеки. Через единый интерфейс поддерживается подключение различных алгоритмов обнаружения аномалий. Каждая модель вычисляет прогнозное ожидаемое значение \(\hat{y}_t\) и оценку разброса \(\sigma_r\).
-
-    \item \textbf{Валидация и интерполяция:}
-    Если на 2-м этапе проводился ресэмплинг (из-за пропусков в данных), библиотека сопоставляет предсказания с исходными временными метками, чтобы пользователь получил ответ для каждой исходной точки ряда.
-
-    \item \textbf{Формирование результата:}
-   Результатом работы библиотеки является структура, содержащая для каждой точки временного ряда следующие векторы:
-   \begin{itemize}
-       \renewcommand{\labelitemi}{--}
-       \setlength{\itemsep}{0pt}
-       \item \textit{anomaly\_scores}: непрерывная оценка аномальности.
-       \item \textit{is\_anomaly}: бинарный флаг.
-       \item \textit{expected\_value}: ожидаемое значение.
-       \item \textit{expected\_bounds}: границы доверительного интервала для ожидаемого значения.
-   \end{itemize}
+    \item \textbf{Input validation.} The library accepts an object with required timestamp and value columns and checks for missing values and valid data types.
+    \item \textbf{Data transformation.} Regular sampling intervals are restored and the series is converted to an internal representation.
+    \item \textbf{Preprocessing.} User-specified transformations, such as normalization and moving averages, are applied.
+    \item \textbf{Anomaly detection.} The core of the library supports interchangeable algorithms through a common interface. Each model computes an expected value \(\hat{x}_t\) and a residual scale estimate \(\sigma_r\).
+    \item \textbf{Validation and interpolation.} If step 2 resampled the data because of missing observations, predictions are aligned with the original timestamps so that a result is returned for every original observation.
+    \item \textbf{Result construction.} The library returns a structure containing the following vectors for the time series:
+    \begin{itemize}
+        \renewcommand{\labelitemi}{--}
+        \setlength{\itemsep}{0pt}
+        \item \textit{anomaly\_scores}: continuous anomaly scores.
+        \item \textit{is\_anomaly}: binary anomaly flags.
+        \item \textit{expected\_value}: expected values.
+        \item \textit{expected\_bounds}: confidence bounds for expected values.
+    \end{itemize}
 \end{enumerate}
 
-\subsection{Конфигурация алерта}
+\subsection{Alert configuration}
 \label{subsec:alert_config}
 
-Разработанная система детекции аномалий интегрирована в платформу Yandex Monium в виде алерта <<Аномалии>>, который функционирует как надстройка над базовым детектором.
-Конфигурация алерта осуществляется посредством трёх параметров:
+The anomaly detection system is integrated into Yandex Monium as the ``Anomalies'' alert, a layer on top of the core detector. Three parameters configure the alert:
 \begin{itemize}
     \renewcommand{\labelitemi}{--}
     \setlength{\itemsep}{0pt}
-    \item Percentage (процент аномальных точек) — задаёт минимальную долю точек в скользящем окне анализа, при превышении которой система генерирует уведомление. Данный параметр позволяет отфильтровать единичные выбросы и реагировать только на устойчивые отклонения.
-    \item Threshold (пороговое значение) — регулирует ширину доверительного интервала, используемого в статистическом тесте. Увеличение порога снижает чувствительность детектора, уменьшение — повышает.
-    \item Направление аномалии — определяет, какие отклонения от ожидаемого значения считать аномальными: превышение верхней границы интервала, выход за нижнюю границу либо оба варианта одновременно.
+    \item Percentage: the minimum proportion of anomalous points in a sliding analysis window above which a notification is generated. This filters isolated outliers and focuses on sustained deviations.
+    \item Threshold: controls the width of the confidence interval used in the statistical test. Increasing it reduces sensitivity; decreasing it increases sensitivity.
+    \item Anomaly direction: specifies whether values above the upper bound, below the lower bound, or outside either bound should be considered anomalous.
 \end{itemize}
 
-Комбинация параметров percentage и threshold обеспечивает устойчивость к кратковременным флуктуациям, которые могут возникать вследствие задержек доставки данных или нестабильности сетевого соединения. На практике это означает, что алерт не сработает при появлении одной-двух аномальных точек, вызванных техническими причинами, а не реальной деградацией метрики.
+Together, percentage and threshold make the alert robust to brief fluctuations caused by delayed data delivery or unstable network connections. In practice, one or two anomalous observations caused by technical issues rather than actual metric degradation need not trigger an alert.
 
-Интерфейс настройки алерта включает визуализацию доверительного интервала и результатов работы детектора на исторических данных, что позволяет пользователю оценить корректность выбранных параметров до активации уведомлений.
+The configuration interface visualizes the confidence interval and detector results on historical data so that users can evaluate their settings before enabling notifications.
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.9\textwidth]{alert_setup_plot.png}
-    \caption{Визуализация алерта \textit{Аномалии} при настройке. Доверительный интервал позволяет интерпретировать срабатывания.}
+    \caption{The \textit{Anomalies} alert during configuration. The confidence interval helps users interpret detections.}
     \label{fig:alert_setup_plot}
 \end{figure}
 
-Алгоритм срабатывания алерта состоит из следующих шагов:
+Alert evaluation proceeds as follows:
 \begin{enumerate}
     \renewcommand{\labelitemi}{--}
     \setlength{\itemsep}{0pt}
-    \item Детектор анализирует временной ряд метрики и вычисляет для каждой точки оценку аномальности.
-    \item Оценки аномальности сравниваются с заданным пороговым значением, получается предсказание аномальных точек.
-    \item В анализируемом окне вычисляется доля аномальных точек.
-    \item Алерт срабатывает, если вычисленная доля превышает заданное значение параметра percentage.
+    \item The detector analyzes the metric time series and computes an anomaly score for each observation.
+    \item Scores are compared with the configured threshold to identify anomalous points.
+    \item The proportion of anomalous points in the analysis window is calculated.
+    \item The alert fires if this proportion exceeds the configured percentage.
 \end{enumerate}
 
-Взаимодействие с детектором аномалий осуществляется через gRPC-интерфейс микросервиса. Каждый запрос содержит минимальный набор данных: значения метрики и временные метки начала, конца и шага дискретизации. Архитектура обеспечивает \textit{stateless}-режим работы детектора, что позволяет горизонтальное масштабирование системы.
+The anomaly detector is accessed through the microservice's gRPC interface. Each request contains a minimal payload: metric values, start and end timestamps, and the sampling interval. The stateless architecture supports horizontal scaling.
 
-По состоянию на момент написания отчёта система обслуживает 5650 активных алертов при потреблении 3.5 CPU-ядер и 12.5 ГБ оперативной памяти. Время выполнения одного запроса к детектору не превышает 1.5 секунды. Основными потребителями системы являются команды Поиска, Маркета, Техплатформы и Такси.
+At the time of writing, the system serves 5,650 active alerts using 3.5 CPU cores and 12.5\,GB of RAM. A detector request takes no more than 1.5 seconds. The main users are the Search, Market, Technology Platform, and Taxi teams.

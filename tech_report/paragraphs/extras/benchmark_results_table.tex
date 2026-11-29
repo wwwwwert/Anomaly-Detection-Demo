@@ -1,66 +1,66 @@
-% https://chat.deepseek.com/a/chat/s/de0f61b5-720b-45fd-86ed-2b45a060cd70
 
 {
 \renewcommand{\arraystretch}{1.1}
 \begin{table}[h]
 \centering
+\small
 \begin{tabular}{llcccc}
 \toprule
 \textbf{Dataset} & \textbf{Model} & $\text{\textbf{F}}_1^{\text{\textbf{best}}}$ & \textbf{Precision} & \textbf{Recall} & \textbf{Mean time (sec.)} \\
 \midrule
 
 % AIOPS
-\multirow{6}{*}{AIOPS} 
- & Stable Autoreg & 0,74 & 0,68 & 0,67 & 4,68 \\
- & Autoreg & 0,75 & 0,67 & \textbf{0,68} & 1,54 \\
- & Seasonal Decomposition & 0,61 & 0,50 & 0,57 & 2,21 \\
- & Spectral Residual & \textbf{0,77} & \textbf{0,77} & 0,66 & \textbf{0,60} \\
- & Prophet & 0,68 & 0,64 & 0,58 & 472,00 \\
- & TimesFM & 0,31 & 0,44 & 0,32 & 17,71 \\
+\multirow{6}{*}{AIOPS}
+ & Stable Autoreg & 0.74 & 0.68 & 0.67 & 4.68 \\
+ & Autoreg & 0.75 & 0.67 & \textbf{0.68} & 1.54 \\
+ & Seasonal Decomposition & 0.61 & 0.50 & 0.57 & 2.21 \\
+ & Spectral Residual & \textbf{0.77} & \textbf{0.77} & 0.66 & \textbf{0.60} \\
+ & Prophet & 0.68 & 0.64 & 0.58 & 472.00 \\
+ & TimesFM & 0.31 & 0.44 & 0.32 & 17.71 \\
 \midrule
 
 % NAB
-\multirow{6}{*}{NAB} 
- & Stable Autoreg & 0,71 & 0,31 & \textbf{0,80} & 0,48 \\
- & Autoreg & 0,64 & 0,39 & 0,79 & 0,19 \\
- & Seasonal Decomposition & \textbf{0,73} & \textbf{0,43} & 0,77 & 0,40 \\
- & Spectral Residual & 0,66 & 0,28 & 0,69 & \textbf{0,09} \\
- & Prophet & 0,72 & 0,39 & 0,77 & 15,39 \\
- & TimesFM & 0,65 & 0,25 & 0,68 & 1,45 \\
+\multirow{6}{*}{NAB}
+ & Stable Autoreg & 0.71 & 0.31 & \textbf{0.80} & 0.48 \\
+ & Autoreg & 0.64 & 0.39 & 0.79 & 0.19 \\
+ & Seasonal Decomposition & \textbf{0.73} & \textbf{0.43} & 0.77 & 0.40 \\
+ & Spectral Residual & 0.66 & 0.28 & 0.69 & \textbf{0.09} \\
+ & Prophet & 0.72 & 0.39 & 0.77 & 15.39 \\
+ & TimesFM & 0.65 & 0.25 & 0.68 & 1.45 \\
 \midrule
 
 % TODS
-\multirow{6}{*}{TODS} 
- & Stable Autoreg & \textbf{0,78} & \textbf{0,76} & \textbf{0,69} & 0,43 \\
- & Autoreg & 0,70 & 0,60 & 0,64 & 0,18 \\
- & Seasonal Decomposition & 0,66 & 0,73 & 0,61 & 0,27 \\
- & Spectral Residual & 0,76 & 0,75 & 0,68 & \textbf{0,08} \\
- & Prophet & 0,23 & 0,19 & 0,30 & 7,38 \\
- & TimesFM & 0,24 & 0,16 & 0,46 & 1,02 \\
+\multirow{6}{*}{TODS}
+ & Stable Autoreg & \textbf{0.78} & \textbf{0.76} & \textbf{0.69} & 0.43 \\
+ & Autoreg & 0.70 & 0.60 & 0.64 & 0.18 \\
+ & Seasonal Decomposition & 0.66 & 0.73 & 0.61 & 0.27 \\
+ & Spectral Residual & 0.76 & 0.75 & 0.68 & \textbf{0.08} \\
+ & Prophet & 0.23 & 0.19 & 0.30 & 7.38 \\
+ & TimesFM & 0.24 & 0.16 & 0.46 & 1.02 \\
 \midrule
 
 % WSD
-\multirow{6}{*}{WSD} 
- & Stable Autoreg & 0,83 & 0,57 & 0,88 & 0,87 \\
- & Autoreg & 0,83 & 0,57 & 0,88 & 0,32 \\
- & Seasonal Decomposition & 0,82 & 0,62 & 0,82 & 0,53 \\
- & Spectral Residual & 0,85 & \textbf{0,63} & 0,88 & \textbf{0,15} \\
- & Prophet & \textbf{0,86} & 0,60 & \textbf{0,90} & 67,49 \\
- & TimesFM & 0,31 & 0,45 & 0,30 & 3,11 \\
+\multirow{6}{*}{WSD}
+ & Stable Autoreg & 0.83 & 0.57 & 0.88 & 0.87 \\
+ & Autoreg & 0.83 & 0.57 & 0.88 & 0.32 \\
+ & Seasonal Decomposition & 0.82 & 0.62 & 0.82 & 0.53 \\
+ & Spectral Residual & 0.85 & \textbf{0.63} & 0.88 & \textbf{0.15} \\
+ & Prophet & \textbf{0.86} & 0.60 & \textbf{0.90} & 67.49 \\
+ & TimesFM & 0.31 & 0.45 & 0.30 & 3.11 \\
 \midrule
 
 % Yahoo
-\multirow{6}{*}{Yahoo} 
- & Stable Autoreg & \textbf{0,95} & \textbf{0,89} & \textbf{0,89} & 0,16 \\
- & Autoreg & 0,91 & 0,86 & 0,86 & 0,12 \\
- & Seasonal Decomposition & 0,84 & 0,85 & 0,76 & 0,06 \\
- & Spectral Residual & 0,93 & 0,87 & 0,87 & \textbf{0,04} \\
- & Prophet & 0,88 & 0,85 & 0,81 & 1,23 \\
- & TimesFM & 0,79 & 0,70 & 0,86 & 0,52 \\
+\multirow{6}{*}{Yahoo}
+ & Stable Autoreg & \textbf{0.95} & \textbf{0.89} & \textbf{0.89} & 0.16 \\
+ & Autoreg & 0.91 & 0.86 & 0.86 & 0.12 \\
+ & Seasonal Decomposition & 0.84 & 0.85 & 0.76 & 0.06 \\
+ & Spectral Residual & 0.93 & 0.87 & 0.87 & \textbf{0.04} \\
+ & Prophet & 0.88 & 0.85 & 0.81 & 1.23 \\
+ & TimesFM & 0.79 & 0.70 & 0.86 & 0.52 \\
 
 \bottomrule
 \end{tabular}
-\caption{Метрики качества детекции аномалий}
+\caption{Anomaly detection performance metrics}
 \label{table:benchmark_results_table}
 \end{table}
 }

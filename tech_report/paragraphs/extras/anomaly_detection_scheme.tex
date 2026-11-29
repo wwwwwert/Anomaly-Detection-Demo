@@ -50,8 +50,8 @@
     },
     % Arrow style
     arrow/.style={
-        -{Stealth[length=2mm]}, 
-        thick, 
+        -{Stealth[length=2mm]},
+        thick,
         draw=gray!70
     }
 ]
@@ -61,8 +61,8 @@
         \begin{tabular}{c}
             \fcolorbox{gray!50}{blue!10}{\parbox{4.6cm}{\centering \bfseries \small Input Validation}} \\[3pt]
             \begin{tabular}{@{}l@{}}
-                \(\bullet\) Проверка формата данных \\
-                \(\bullet\) Валидация временных меток
+                \(\bullet\) Check data format \\
+                \(\bullet\) Validate timestamps
             \end{tabular} \\[5pt]
             \scriptsize \itshape \color{blue!60!black} pd.DataFrame
         \end{tabular}
@@ -73,10 +73,10 @@
         \begin{tabular}{c}
             \fcolorbox{gray!50}{blue!10}{\parbox{4.6cm}{\centering \bfseries \small Data Transformation}} \\[3pt]
             \begin{tabular}{@{}l@{}}
-                \(\bullet\) Преобразование в TimeSeriesWrapper \\
-                \(\bullet\) Восстановление гранулярности 
+                \(\bullet\) Convert to TimeSeriesWrapper \\
+                \(\bullet\) Restore regular sampling
                 % \\
-                % \(\bullet\) Округление временных меток
+                % \(\bullet\) Round timestamps
             \end{tabular} \\[5pt]
             \scriptsize \itshape \color{blue!60!black} pd.resample, pd.interpolate
         \end{tabular}
@@ -87,10 +87,10 @@
         \begin{tabular}{c}
             \fcolorbox{gray!50}{blue!10}{\parbox{4.6cm}{\centering \bfseries \small Preprocessing}} \\[3pt]
             \begin{tabular}{@{}l@{}}
-                % \(\bullet\) Применение трансформаций \\
-                \(\bullet\) Нормализация \\
-                \(\bullet\) Скользящие средние \\
-                \(\bullet\) Другие преобразования
+                % \(\bullet\) Apply transformations \\
+                \(\bullet\) Normalization \\
+                \(\bullet\) Moving averages \\
+                \(\bullet\) Other transformations
             \end{tabular} \\[5pt]
             \scriptsize \itshape \color{blue!60!black} pd.rolling
         \end{tabular}
@@ -101,9 +101,9 @@
         \begin{tabular}{c}
             \fcolorbox{gray!50}{blue!60!black!80}{\parbox{4.6cm}{\centering \bfseries \small \color{white} Anomaly Detection}} \\[3pt]
             \begin{tabular}{@{}l@{}}
-                \(\bullet\) Выбор модели детекции \\
-                \(\bullet\) Применение алгоритма (stateless) \\
-                \(\bullet\) Генерация оценок аномалий
+                \(\bullet\) Select detection model \\
+                \(\bullet\) Apply algorithm (stateless) \\
+                \(\bullet\) Generate anomaly scores
             \end{tabular} \\[5pt]
             \scriptsize \itshape \color{blue!60!black} statsmodels.AutoReg
         \end{tabular}
@@ -112,13 +112,13 @@
 
 
     % --- NODE 5: INTERPOLATION ---
-    \node[box, below=0.5cmof anomaly] (interp) {
+    \node[box, below=0.5cm of anomaly] (interp) {
         \begin{tabular}{c}
             \fcolorbox{gray!50}{blue!10}{\parbox{4.6cm}{\centering \bfseries \small Interpolation}} \\[3pt]
             \begin{tabular}{@{}l@{}}
-                \(\bullet\) Сопоставление с исходными индексами \\
-                \(\bullet\) Интерполяция ожидаемых значений \\
-                \(\bullet\) Интерполяция доверительного интервала
+                \(\bullet\) Align with original indices \\
+                \(\bullet\) Interpolate expected values \\
+                \(\bullet\) Interpolate confidence bounds
             \end{tabular} \\[5pt]
             \scriptsize \itshape \color{blue!60!black} np.interp
         \end{tabular}
@@ -129,8 +129,8 @@
         \begin{tabular}{c}
             \fcolorbox{gray!50}{blue!10}{\parbox{4.6cm}{\centering \bfseries \small Result Validation}} \\[3pt]
             \begin{tabular}{@{}l@{}}
-                \(\bullet\) Проверка длины оценок \\
-                \(\bullet\) Валидация формата вывода
+                \(\bullet\) Check score vector length \\
+                \(\bullet\) Validate output format
             \end{tabular} \\[5pt]
             \scriptsize \itshape \color{blue!60!black} pydantic
         \end{tabular}
@@ -141,10 +141,10 @@
         \begin{tabular}{c}
             \fcolorbox{gray!50}{blue!10}{\parbox{4.6cm}{\centering \bfseries \small Final Result}} \\[3pt]
             \begin{tabular}{@{}l@{}}
-                \(\bullet\) Оценки аномалий \\
-                \(\bullet\) Бинарные флаги аномалий \\
-                \(\bullet\) Ожидаемые значения \\
-                \(\bullet\) Доверительный интервал
+                \(\bullet\) Anomaly scores \\
+                \(\bullet\) Binary anomaly flags \\
+                \(\bullet\) Expected values \\
+                \(\bullet\) Confidence interval
             \end{tabular} \\[5pt]
             \scriptsize \itshape \color{blue!60!black} pydantic, np.array
         \end{tabular}
@@ -153,27 +153,27 @@
     % --- ARROWS ---
     % Input -> Transformation
     \draw[arrow] (input) -- (transf);
-    
+
     % Transformation -> Preprocessing
     \draw[arrow] (transf) -- (preproc);
-    
+
     % Preprocessing -> Anomaly Detection
     % Arrow goes down from Pre, then left into Anomaly
     \draw[arrow] (preproc.south) |- (anomaly.east);
-    
+
     % Anomaly Detection -> Result Validation
     % Arrow goes down from Anomaly, then left into Result
     \draw[arrow] (anomaly.west) -| (result.north);
-    
+
     % Result -> Interpolation
     \draw[arrow] (result) -- (interp);
-    
+
     % Interpolation -> Final Result
     \draw[arrow] (interp) -- (final);
 
 \end{tikzpicture}
 
 }%
-\caption{Пайплайн детекции аномалий на временных рядах в библиотеке \textit{anomaly\_detection}}
+\caption{Time series anomaly detection pipeline in the \textit{anomaly\_detection} library}
 \label{fig:anomaly_detection_scheme}
 \end{figure}
