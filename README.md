@@ -1,54 +1,65 @@
-# Детекция аномалий на временных рядах
+# Time Series Anomaly Detection
 
-Демонстрационный проект по обнаружению аномалий во временных рядах с использованием статистических методов и авторегрессионных моделей.
+A demonstration project for time series anomaly detection using statistical methods and autoregressive models.
 
-![Пример детекции аномалий](time_series/detection.png)
+![Anomaly detection example](time_series/detection.png)
 
-## Описание
+## Overview
 
-Данный проект представляет собой Jupyter ноутбук, демонстрирующий полный пайплайн детекции аномалий на временных рядах. Проект включает в себя предобработку данных, применение различных статистических методов и визуализацию результатов.
+The Jupyter notebook demonstrates a complete anomaly detection pipeline: loading and preprocessing time series, restoring regular sampling intervals, applying transformations, detecting anomalies, and visualizing the results. Matplotlib and Plotly helpers provide static and interactive plots.
 
+The [technical report](tech_report/tech_report.pdf) describes the methods, benchmark results, and integration into a production monitoring system. Its [LaTeX source](tech_report/tech_report.tex) is included. The notebook demonstrates the detection pipeline; the production library and service described in the report are not included in this repository.
 
-## Установка и запуск
+The original Russian version is preserved in the [`russian_version`](https://github.com/wwwwwert/Anomaly-Detection-Demo/tree/russian_version) branch.
 
-### Установка зависимостей
+## Installation and usage
 
-#### Вариант 1: С использованием pip
+Python 3.10 or later is required. Run the following commands from the repository root.
+
+### Option 1: pip
 
 ```bash
-# Создание виртуального окружения
-python -m venv venv
+# Create a virtual environment
+python -m venv .venv
 
-# Активация окружения
-source venv/bin/activate
+# Activate it (Linux/macOS)
+source .venv/bin/activate
 
-# Установка зависимостей
+# Install dependencies
 pip install -r requirements.txt
-```
 
-#### Вариант 2: С использованием uv (рекомендуется)
-
-```bash
-# Установка uv (если не установлен)
-curl -LsSf https://astral.sh/uv/install.sh | sh
-
-# Синхронизация зависимостей
-uv sync
-```
-
-### Запуск
-
-```bash
+# Start the notebook
 jupyter notebook anomaly_detection.ipynb
-
-# Если установили через uv
-# uv run jupyter notebook anomaly_detection.ipynb
 ```
 
-***
-## Сравнение алгоритмов
+### Option 2: uv (recommended)
 
-| Алгоритм | Доверительный интервал | Прогноз вперёд | Сезонность | Робастность к выбросам | Stateless | Zero-shot | CPU-only | Малый footprint | Параметров у пользователя |
+With [uv](https://docs.astral.sh/uv/) installed:
+
+```bash
+# Install dependencies and create the environment
+uv sync
+
+# Start the notebook
+uv run jupyter notebook anomaly_detection.ipynb
+```
+
+## Building the technical report
+
+With TeX Live installed (including `latexmk` and `biber`):
+
+```bash
+cd tech_report
+latexmk -pdf -interaction=nonstopmode -halt-on-error tech_report.tex
+```
+
+The output is `tech_report/tech_report.pdf`. To remove auxiliary files while keeping the PDF, run `latexmk -c` in the same directory.
+
+## Algorithm comparison
+
+The table summarizes the deployment assumptions and capabilities discussed in the report; it is not a benchmark of every implementation or model version.
+
+| Algorithm | Confidence interval | Forecasting | Seasonality | Outlier robustness | Stateless | Zero-shot | CPU-only | Small footprint | User parameters |
 |---|---|---|---|---|---|---|---|---|---|
 | Stable Autoregression | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | 1–2 |
 | Autoregression | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | 1–2 |
@@ -62,16 +73,16 @@ jupyter notebook anomaly_detection.ipynb
 | [Chronos](https://arxiv.org/abs/2403.07815) (Amazon) | ✅ | ✅ | ⚠️ | ⚠️ | ✅ | ✅ | ❌ | ❌ | 2–3 |
 | [TimesFM](https://arxiv.org/abs/2310.10688) (Google) | ✅ | ✅ | ⚠️ | ⚠️ | ✅ | ✅ | ❌ | ❌ | 2–3 |
 
-Легенда: ✅ — есть · ⚠️ — частично / с ограничениями · ❌ — нет
+Legend: ✅ supported · ⚠️ partial support / limitations · ❌ unsupported under the stated deployment assumptions
 
-### Что означают столбцы
+### Column definitions
 
-- **Доверительный интервал** — алгоритм из коробки отдаёт границы нормы (коридор), а не только точечный прогноз или аномальный скор. ✅ у Chronos и TimesFM — выдают квантили прогноза; ❌ не используется: аномалия либо есть, либо нет.
-- **Прогноз вперёд** — может предсказывать будущие значения ряда, а не только оценивать текущую точку. ⚠️ у Seasonal Decomposition: прогноз есть, но наивный — повторение сезонного профиля без модели динамики.
-- **Сезонность** — учитывает дневные/недельные паттерны без ручной разметки. 
-- **Робастность к выбросам** — аномалии в контексте не ломают дальнейшую работу (робастные оценки: медиана, MAD, скрытое состояние).
-- **Stateless** — не хранит состояние между вызовами: весь расчёт по контексту, переданному в запросе. ❌ у Donut и CARLA — требуют обученной модели и сохранённых весов.
-- **Zero-shot** — работает приемлемо с первого вызова, зная только контекст из запроса, без предварительной подгонки под ряд. ⚠️ у S-H-ESD, Prophet и MEDIFF: обученная модель не нужна, но требуется длинная история (несколько полных сезонов) — на коротком контексте качество резко падает.
-- **CPU-only** — пригоден для эксплуатации на CPU в реальном времени. ⚠️ у Prophet: работает без GPU, но медленно (до ~470 с на ряд в бенчмарке). ❌ у Chronos и TimesFM: практический инференс — на GPU.
-- **Малый footprint** — влезает в лёгкий stateless-воркер: мало зависимостей и памяти. ❌ у foundation-моделей (~8–710 млн параметров у Chronos, ~200 млн у TimesFM).
-- **Параметров у пользователя** — сколько «крутилок» нужно выставить дежурному (порог, окно и т.п.).
+- **Confidence interval** — provides bounds for expected values out of the box, rather than only a point forecast, anomaly score, or binary decision. Chronos and TimesFM are marked ✅ because they provide forecast quantiles.
+- **Forecasting** — predicts future values, rather than only evaluating the current observation. Seasonal Decomposition is marked ⚠️ because its forecast simply repeats the seasonal profile without modeling the dynamics.
+- **Seasonality** — accounts for daily or weekly patterns without manual labeling.
+- **Outlier robustness** — anomalies in the input context do not disrupt subsequent detection, through robust estimates such as the median and MAD, or through a hidden state.
+- **Stateless** — retains no series-specific state between calls; each computation uses the context supplied in the request. Donut and CARLA require a trained model and saved weights.
+- **Zero-shot** — works from the first call using only the request context, without prior fitting to the series. S-H-ESD, Prophet, and MEDIFF require no pretrained model, but need a long history spanning several complete seasons; performance deteriorates on short contexts.
+- **CPU-only** — suitable for real-time CPU deployment. Prophet runs without a GPU but is slow (up to approximately 470 seconds per series in the benchmark). GPU inference is assumed for Chronos and TimesFM in the deployment setting considered here.
+- **Small footprint** — fits a lightweight stateless worker with few dependencies and modest memory usage. Foundation models have a larger footprint (approximately 8–710 million parameters for Chronos and 200 million for TimesFM in the versions considered).
+- **User parameters** — the number of settings an on-call engineer needs to configure, such as a threshold or window size.
