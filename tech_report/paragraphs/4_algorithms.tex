@@ -78,8 +78,14 @@ To address this problem and compare algorithms consistently, this study uses a c
     \label{fig:z_test_example}
 \end{figure}
 
-Outliers in $X$ can bias the naive estimate $\sigma = \sqrt{\frac{1}{T}\sum_{i=1}^T r_i^2}$, which assumes $\mathbb{E}(r)=0$. A robust MAD-based estimate is therefore used:
-\[ \sigma = \frac{\operatorname{median}(|r|)}{\Phi^{-1}(0.75)}, \quad \Phi^{-1}(0.75) \approx 0.67449. \]
+The residual scale estimator is configurable through \texttt{std\_type}. AR uses RMS by default; seasonal decomposition uses a MAD-based estimate:
+\[
+\operatorname{RMS}(r) = \sqrt{\frac{1}{T}\sum_{i=1}^T r_i^2},
+\qquad
+\operatorname{MAD}_0(r) = \frac{\operatorname{median}(|r|)}{\Phi^{-1}(0.75)},
+\quad \Phi^{-1}(0.75) \approx 0.67449.
+\]
+Both formulas assume residuals centered at zero. RMS is selected by \texttt{std\_type=default}, and $\operatorname{MAD}_0$ by \texttt{std\_type=mad}. Below, $\operatorname{scale}$ denotes the selected estimator. Outliers can inflate RMS; the MAD-based estimate reduces their influence.
 
 \subsection{Core model architectures}
 \label{subsec:base_models_ar_stl}
@@ -104,9 +110,20 @@ where $p$ is the model order, $\phi_i$ are coefficients, $c$ is a constant, and 
 
 To address this limitation, we propose \textit{stable autoregression}. Its key idea is to introduce a hidden state $h_t$ that reduces the influence of observations likely to be anomalous, preventing the model from adapting to an outlier.
 
-Let $X = (x_1,\dots,x_T)$ have sample mean $\mu$ and sample standard deviation $\sigma$. The algorithm operates on the normalized series $u_t = (x_t-\mu)/\sigma$. For an AR model of order $p$, the forecast $\hat{u}_t$ and hidden state $h_t$ are computed as follows.
+Fit the conventional AR model, including its intercept, to the full input series. Let
+\[
+\mu = \frac{1}{T}\sum_{i=1}^T x_i,
+\qquad
+\sigma_X = \sqrt{\frac{1}{T}\sum_{i=1}^T(x_i-\mu)^2} + 10^{-8}.
+\]
+The algorithm operates on $u_t = (x_t-\mu)/\sigma_X$. For the initial AR prediction, set $\hat{x}_{\mathrm{AR},t}=x_t$ for $t\leqslant p$ and use the fitted values thereafter. Compute the baseline residual scale once:
+\[
+\sigma_{\text{res}}^{(0)} =
+\frac{\operatorname{scale}(X-\hat{X}_{\text{AR}})+10^{-8}}{\sigma_X}.
+\]
+The first $p$ zero residuals are included in this estimate. With the default AR settings, $\operatorname{scale}=\operatorname{RMS}$.
 
-Initialize the first $p$ states with the actual normalized observations: $h_t = u_t$ for $t\leqslant p$. For every $t > p$:
+Initialize $h_t=\hat{u}_t=u_t$ for $t\leqslant p$ and $\sigma_{\text{res},t}=\sigma_{\text{res}}^{(0)}$ for $t\leqslant p+1$. For every $t > p$:
 \begin{enumerate}
     \renewcommand{\labelitemi}{--}
     \setlength{\itemsep}{0pt}
@@ -114,35 +131,41 @@ Initialize the first $p$ states with the actual normalized observations: $h_t = 
     \[
     \hat{u}_t = c' + \sum_{i=1}^{p} \phi'_i h_{t-i},
     \]
-    where $c' = (c-\mu(1-\sum\phi_i))/\sigma$ and $\phi'_i = \phi_i$.
-    \item Compute the signed $z$-score of $u_t$ relative to the forecast: $z = (u_t-\hat{u}_t)/\sigma_{\text{res}}$, where $\sigma_{\text{res}}$ is the current residual standard deviation estimate for the context window of $p$ observations in normalized units.
+    where $c' = (c-\mu(1-\sum\phi_i))/\sigma_X$ and $\phi'_i = \phi_i$.
+    \item Compute the signed $z$-score using the scale available before processing the current observation:
+    \[
+    z = (u_t-\hat{u}_t)/\sigma_{\text{res},t}.
+    \]
+    The scale is updated recursively; it is not recomputed from a rolling window of $p$ residuals.
     \item Compute an anomaly coefficient:
     \[
     r = \frac{0.5z^2 + \log\sqrt{2\pi}}{S\cdot\gamma},
     \]
-    where $\gamma$ controls sensitivity and $S = \sigma_{\text{res}}/\sigma_{\text{res}}^{(0)}$.
+    where $\gamma$ controls sensitivity and $S = \sigma_{\text{res},t}/(\sigma_{\text{res}}^{(0)}+10^{-12})$.
     The weight $w = 1/(1+r)$ lies in $(0,1)$ and approaches zero for a strong anomaly.
     \item Update the hidden state as a weighted average of the forecast and observation:
     \[
     h_t = \hat{u}_t(1-w) + u_tw.
     \]
     The expected value used to construct the confidence interval remains $\hat{u}_t$; the hidden state is used for subsequent forecasts.
-    \item Update the residual standard deviation:
-    \[
-    \sigma_{\text{res}} \leftarrow \alpha\sigma_{\text{res}} + (1-\alpha)\left(\sigma_{\text{res}}^{(0)} + \frac{|\hat{u}_t-\hat{u}_{t-1}|}{3}(1-w)\right).
-    \]
-    This increases uncertainty around abrupt trend changes and smooths variation in the forecast interval over the context window.
-
-    The initial residual standard deviation in normalized units, $\sigma_{\text{res}}^{(0)}$, is computed once at the start:
-    \[
-    \sigma_{\text{res}}^{(0)} = \frac{\operatorname{std}(X-\hat{X}_{\text{AR}})}{\operatorname{std}(X)}.
-    \]
-    It provides a baseline uncertainty level. Without anomalies, $\sigma_{\text{res}}$ approaches $\sigma_{\text{res}}^{(0)}$. Abrupt changes can temporarily increase it, after which it returns to the baseline.
+    \item Save $\sigma_{\text{res},t}$ for the current score and confidence interval, then update the scale for the next observation:
+    \begin{align*}
+    \Delta_t &= \frac{|\hat{u}_t-\hat{u}_{t-1}|}{3}(1-w),\\
+    \sigma_{\text{res},t+1} &= \max\left\{
+        (1-\alpha)\sigma_{\text{res}}^{(0)}
+        + \alpha\bigl(\sigma_{\text{res},t}+\Delta_t\bigr),\;10^{-12}
+    \right\},\qquad \alpha=0.9.
+    \end{align*}
+    The forecast difference is divided by 3. The increment is added before smoothing, so its coefficient is $\alpha$, not $1-\alpha$. When the increment is zero, the scale returns toward its baseline.
 \end{enumerate}
 
-The standard deviation is estimated separately at every time step. After processing the series, forecasts $\hat{x}_t = \hat{u}_t\sigma + \mu$ and adaptive residual standard deviations, converted back to the original units by multiplying by $\sigma$, are passed to the $z$-test (Section~\ref{subsec:z_test}).
+Return forecasts $\hat{x}_t = \hat{u}_t\sigma_X + \mu$, scores $|z|$, and bounds
+\[
+C_t(\tau) = [\hat{x}_t-\tau\sigma_X\sigma_{\text{res},t},\;\hat{x}_t+\tau\sigma_X\sigma_{\text{res},t}].
+\]
+Both the score and bounds at $t$ use the scale before the update at $t$. The first $p$ scores are zero.
 
-A smaller $\gamma$ makes the autoregression more stable (Figure~\ref{fig:ar_stable}). At very large $\gamma$, the algorithm approaches conventional AR. Experiments found $\gamma = 1$ to be the best setting.
+A smaller $\gamma$ makes the autoregression more stable (Figure~\ref{fig:ar_stable}). At very large $\gamma$, the algorithm approaches conventional AR. The implementation defaults are an initial order $p=20$ and sensitivity $\gamma=1$; $\alpha=0.9$ is fixed in the update. A stability guard can reduce $p$ in steps of 5 down to 1 when the stable forecast MSE exceeds the input variance, then fall back to conventional AR if necessary.
 
 \begin{figure}[H]
     \centering
@@ -179,12 +202,12 @@ For each season $p = 0,\dots,\lfloor T/\ell_s\rfloor$ and phase $i=0,\dots,\ell_
 \[
 \mathcal{I}_{i,p} = \bigl\{p\ell_s+((i+j)\bmod\ell_s)\;\big|\;j=-w,\dots,w\bigr\}\cap[0,T-1].
 \]
-Compute the residual standard deviation on this set: $\hat\sigma_{i,p} = \operatorname{std}(\{r_k:k\in\mathcal{I}_{i,p}\})$. Remove values above the 80th percentile of $\{\hat\sigma_{i,p}\}_p$. The robust estimate for phase $i$ is
+Compute the residual scale on this set: $\hat\sigma_{i,p} = \operatorname{scale}(\{r_k:k\in\mathcal{I}_{i,p}\})$, using $\operatorname{MAD}_0$ by default. Remove values above the 80th percentile of the positive $\hat\sigma_{i,p}$ values. The robust estimate for phase $i$ is
 \[
 \sigma_i^{\text{seas}} =
 \begin{cases}
 \operatorname{median}\bigl(\{\hat\sigma_{i,p}:\hat\sigma_{i,p}\leqslant Q_{0.8}\}\bigr), & \text{if the set is nonempty},\\
-\operatorname{MAD}(r_t)/\Phi^{-1}(0.75), & \text{otherwise}.
+\operatorname{scale}(r), & \text{otherwise}.
 \end{cases}
 \]
 The full vector $\sigma_t^{\text{seas}}$ is obtained by periodically repeating $\sigma_i^{\text{seas}}$ to cover the series (Figure~\ref{fig:stl_dynamic_std}).
