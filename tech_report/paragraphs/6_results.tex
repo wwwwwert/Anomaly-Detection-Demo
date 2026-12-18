@@ -6,18 +6,18 @@
 \subsection{Overall evaluation results}
 \label{subsec:general_results}
 
-The scores in Table~\ref{table:benchmark_results_table} are consistent with the findings of the industrial TimeSeriesBench benchmark~\cite{si2024timeseriesbench}: in an \textit{unsupervised, stateless} setting, classical statistical methods can match complex neural architectures. Without per-series fine-tuning, the TimesFM foundation model~\cite{das2023decoder} achieves $F_1^{best}$ scores two to three times lower than statistical methods on several datasets, while taking roughly an order of magnitude longer to process a series (for example, 17.7 seconds versus 1.5 seconds for autoregression on AIOPS). These results suggest that local context is sufficient for analyzing many production metrics.
+The statistical models were not trained on external data. On the selected corpus, they attain comparable or higher $F_1^{best}$ than the evaluated TimesFM configuration. These values describe retrospective detection with label-optimized thresholds.
 
-A key result is the improvement of stable autoregression over the baseline on several datasets. Introducing a hidden state and robust scale estimates (Section~\ref{subsubsec:stable_ar}) reduces adaptation to anomalous values and improves the target metric, notably from 0.91 to 0.95 on Yahoo and from 0.64 to 0.71 on NAB. The improvement is not uniform: AIOPS shows a slight decrease and WSD shows no change. Precision and recall also vary by dataset; their joint improvement on Yahoo suggests fewer false alarms without sacrificing incident coverage in that setting.
+Stable AR increases $F_1^{best}$ from 0.91 to 0.95 on Yahoo, from 0.64 to 0.71 on NAB, and from 0.70 to 0.78 on TODS. On AIOPS it is slightly below ordinary AR; on WSD the displayed values coincide. This comparison does not separate the contributions of the hidden state and the adaptive scale.
 
-Some baselines were ruled out for engineering reasons. Prophet~\cite{taylor2018forecasting} showed substantial domain sensitivity ($F_1^{best}$ falls to 0.23 on TODS) and prohibitively high computational cost. Spectral Residual~\cite{ren2019time} was fast and competitive, but operates in the frequency domain and does not directly provide a visually interpretable confidence interval in the original metric units, conflicting with the interpretability requirement (Section~\ref{subsec:requirements}).
+Prophet attains 0.23 on TODS. Spectral Residual is competitive in detection performance but does not directly return a corridor in the original metric units. The reported execution times were recorded in the original benchmark; the hardware configuration is unspecified.
 
-Stable autoregression and seasonal decomposition were therefore selected as the principal deployment candidates. They offer a practical balance of detection performance and computational efficiency, while supporting confidence intervals that help users interpret generated alerts.
+Stable AR and seasonal decomposition were selected as deployment candidates because both provide expected values and a corridor alongside anomaly scores.
 
 \subsection{Use cases for the selected algorithms}
 \label{subsec:usage_scenarios}
 
-Stable autoregression is particularly effective for infrastructure telemetry, including resource utilization, latency, and request rates. These time series often lack strong daily cycles but exhibit local trend shifts and abrupt changes in baseline level. A fixed context window lets an AR model adapt to new normal ranges, such as those following a service release or a cluster resize. The stabilization mechanism limits adaptation to outliers: the baseline forecast remains stable while confidence bounds adjust to noise levels. This helps detect prolonged system failures (Figure~\ref{fig:ar_example}).
+The hidden-state update reduces the contribution of high-score observations to subsequent forecasts. Figure~\ref{fig:ar_example} illustrates the response of stable AR to an abrupt deviation.
 
 \begin{figure}[H]
     \centering
@@ -26,7 +26,7 @@ Stable autoregression is particularly effective for infrastructure telemetry, in
     \label{fig:ar_example}
 \end{figure}
 
-Seasonal decomposition is well suited to business metrics and user activity. Orders, new registrations, and total traffic commonly follow daily or weekly cycles. Autoregressive approaches rely mainly on recent observations and can miss contextual anomalies, such as a local decline during an expected peak. Seasonal decomposition explicitly extracts the recurring pattern and builds a confidence interval for the seasonal profile, making deviations in the overall time series shape easier to detect (Figure~\ref{fig:stl_example}).
+The seasonal profile defines the expected value at each phase of a recurring pattern. Deviations are evaluated relative to that profile and the residual scale. Figure~\ref{fig:stl_example} illustrates an increase relative to the expected seasonal level.
 
 \begin{figure}[H]
     \centering

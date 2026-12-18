@@ -165,7 +165,7 @@ C_t(\tau) = [\hat{x}_t-\tau\sigma_X\sigma_{\text{res},t},\;\hat{x}_t+\tau\sigma_
 \]
 Both the score and bounds at $t$ use the scale before the update at $t$. The first $p$ scores are zero.
 
-A smaller $\gamma$ makes the autoregression more stable (Figure~\ref{fig:ar_stable}). At very large $\gamma$, the algorithm approaches conventional AR. The implementation defaults are an initial order $p=20$ and sensitivity $\gamma=1$; $\alpha=0.9$ is fixed in the update. A stability guard can reduce $p$ in steps of 5 down to 1 when the stable forecast MSE exceeds the input variance, then fall back to conventional AR if necessary.
+A smaller $\gamma$ makes the autoregression more stable (Figure~\ref{fig:ar_stable}). At very large $\gamma$, the algorithm approaches conventional AR. The implementation defaults are an initial order $p=20$ and sensitivity $\gamma=1$; $\alpha=0.9$ is fixed in the update. A stability guard can reduce $p$ in steps of 5 down to 1 when the stable forecast MSE exceeds the input variance, then fall back to conventional AR of order 15 if necessary.
 
 \begin{figure}[H]
     \centering
@@ -179,40 +179,36 @@ Stable autoregression is effective for abrupt anomalies and changes in variance,
 \subsubsection{Seasonal decomposition}
 \label{subsubsec:seasonal_decomp}
 
-An algorithm inspired by MEDIFF~\cite{li2020anomalymediff} detects anomalies that disrupt seasonality or trend. Unlike conventional STL~\cite{cleveland1979robust}, it uses robust median filtering without computationally expensive LOESS. The algorithm consists of the following steps:
-\begin{enumerate}
-    \renewcommand{\labelitemi}{--}
-    \setlength{\itemsep}{0pt}
-    \item Subtract a linear trend \(\mu_t = a+bt\), fitted by least squares, from the series:
-    \(\tilde{x}_t = x_t-\mu_t.\)
-    \item Estimate the seasonal component \(s_t\) following MEDIFF~\cite{li2020anomalymediff}. For each phase \(i=0,\dots,\ell_s-1\), take the median of \(\tilde{x}_t\) at corresponding phases across historical seasons, including a local neighborhood of width \(w_s\):
-    \[
-    s[k] = \operatorname{median}\Bigl(\bigcup_{i=0}^{n_s-1}\bigcup_{j=-w_s}^{w_s}\tilde{x}[k\pm i\ell_s+j]\Bigr),
-    \]
-    where \(n_s\) is the number of available seasons and only valid indices are used. The neighborhood accommodates phase shifts common in telemetry: for example, a daily load peak may move between 11:45 and 12:15.
-    \item Compute residuals:
-    \(r_t = x_t-\mu_t-s_t.\)
-    \item Estimate a robust seasonal standard deviation \(\sigma_i^{\text{seas}}\) for each phase \(i\), then repeat these estimates to obtain \(\sigma_t^{\text{seas}}\).
-    \item Pass forecasts $\hat{x}_t = \mu_t+s_t$ and scale estimates \(\sigma_t^{\text{seas}}\) to the $z$-test (Section~\ref{subsec:z_test}).
-\end{enumerate}
-
-Residual variance can differ across seasonal phases; nighttime variation may be lower than daytime variation. We therefore use an \textit{adaptive seasonal variance} based on robust statistics computed separately for each phase \(i\).
-
-For each season $p = 0,\dots,\lfloor T/\ell_s\rfloor$ and phase $i=0,\dots,\ell_s-1$, define the local index set
+The median seasonal profile follows the MEDIFF approach~\cite{li2020anomalymediff}. The seasonal detector removes a least-squares linear trend, estimates a recurring profile, and scores the residuals. The automatic period is determined from the input values before detrending. For the biased autocorrelation
 \[
-\mathcal{I}_{i,p} = \bigl\{p\ell_s+((i+j)\bmod\ell_s)\;\big|\;j=-w,\dots,w\bigr\}\cap[0,T-1].
+a_k=\frac{\sum_{t=k}^{T-1}(x_t-\bar{x})(x_{t-k}-\bar{x})}
+{\sum_{t=0}^{T-1}(x_t-\bar{x})^2},
 \]
-Compute the residual scale on this set: $\hat\sigma_{i,p} = \operatorname{scale}(\{r_k:k\in\mathcal{I}_{i,p}\})$, using $\operatorname{MAD}_0$ by default. Remove values above the 80th percentile of the positive $\hat\sigma_{i,p}$ values. The robust estimate for phase $i$ is
-\[
-\sigma_i^{\text{seas}} =
-\begin{cases}
-\operatorname{median}\bigl(\{\hat\sigma_{i,p}:\hat\sigma_{i,p}\leqslant Q_{0.8}\}\bigr), & \text{if the set is nonempty},\\
-\operatorname{scale}(r), & \text{otherwise}.
-\end{cases}
-\]
-The full vector $\sigma_t^{\text{seas}}$ is obtained by periodically repeating $\sigma_i^{\text{seas}}$ to cover the series (Figure~\ref{fig:stl_dynamic_std}).
+the candidate lags are strict local maxima at $11\leqslant k<\lfloor T/2\rfloor$. The candidate with the largest $a_k$ is selected; ties are resolved by the smaller lag. In the absence of a peak, including a constant input, the returned lag is 1. The detector applies the lower bound $\ell_s\geqslant2$.
 
-The season length $\ell_s$ can be specified manually (an hour, day, or week) or estimated automatically by maximizing the time series autocorrelation.
+Let $\tilde{x}_t=x_t-(a+bt)$ and $n_s=\lfloor T/\ell_s\rfloor$. With neighborhood radius $w_s=3$, the seasonal profile is
+\[
+s_k=\operatorname{median}\left(
+\tilde{x}_{q\ell_s+((k+j)\bmod\ell_s)}:
+0\leqslant q<n_s,\ -w_s\leqslant j\leqslant w_s\right).
+\]
+Only complete periods enter this estimate. Repeated indices produced by wrapping retain their multiplicity. The profile is repeated to length $T$; for fewer than two complete periods, $s_t=0$. The forecast and residual are
+\[
+\hat{x}_t=a+bt+s_{t\bmod\ell_s},\qquad r_t=x_t-\hat{x}_t.
+\]
+
+Residual scale is estimated on a daily cycle, independently of $\ell_s$. For grid step $\delta$ seconds, let $D=\lfloor86400/\delta\rfloor$. Contexts shorter than $7D$ observations use the global $\sigma_0=\operatorname{MAD}_0(r)$.
+For longer contexts, let
+\[
+N=\lfloor T/D\rfloor+1,\qquad
+w=\max\left(\left\lfloor\frac{\lfloor500/N\rfloor}{2}\right\rfloor,1\right)+1.
+\]
+For daily phase $i$ and cycle $q=0,\ldots,N-1$, $b_{i,q}$ is $\operatorname{MAD}_0$ of the sequence
+\[
+\left(r_{qD+((i+j)\bmod D)}:\ -w\leqslant j\leqslant w,\
+qD+((i+j)\bmod D)<T\right).
+\]
+Repeated indices are retained; an empty sequence has scale zero. The cutoff $c_i$ is the linearly interpolated 80th percentile of positive $b_{i,q}$ values when there are more than two such values, and $\max_q b_{i,q}$ otherwise. The phase estimate is the median of all $b_{i,q}\leqslant c_i$, including zeros; an empty retained sequence uses $\sigma_0$. This estimate is floored at $10^{-12}$ and then clipped to $[0.5\sigma_0,3\sigma_0]$. Repeating these estimates gives $\sigma_t$, and the score is $|r_t|/\sigma_t$, without an additive epsilon. A zero denominator leaves the score undefined.
 
 \begin{figure}[H]
     \centering

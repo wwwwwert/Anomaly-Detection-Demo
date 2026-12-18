@@ -22,18 +22,23 @@ This procedure evaluates the algorithms under the stateless processing constrain
 \subsection{Datasets}
 \label{subsec:datasets}
 
-Public datasets were selected following the \textit{TimeSeriesBench} methodology~\cite{si2024timeseriesbench}. The final collection comprises AIOPS, NAB, TODS, WSD, and Yahoo, totaling 631 labeled time series:
+Public datasets were selected following the \textit{TimeSeriesBench} methodology~\cite{si2024timeseriesbench}. The final collection comprises AIOPS, NAB, TODS, WSD, and Yahoo, totaling 631 labeled time series. The data are the UTS collections from the \href{https://github.com/CSTCloudOps/datasets/tree/0c6dfa195a5af8ef75938bc1ca6b870e49c7b14a/UTS}{CSTCloudOps snapshot, commit \texttt{0c6dfa1}}:
 \begin{itemize}
     \renewcommand{\labelitemi}{--}
     \setlength{\itemsep}{0pt}
-    \item AIOPS~\cite{aiops_dataset}: a single time-dependent KPI sampled at one-minute intervals, with expert-labeled point anomalies.
-    \item NAB~\cite{lavin2015evaluating}: 58 series (AWS metrics, clicks, traffic, and Twitter mentions) with point, trend, and seasonal anomalies labeled with input from multiple experts.
-    \item TODS~\cite{wu2021current}: a synthetic data generator providing 35 sets, each containing exactly one of five anomaly types: global, contextual, structural, seasonal, or trend anomalies.
-    \item WSD~\cite{zhang2022efficient}: real web-service KPIs with point anomalies.
+    \item AIOPS~\cite{aiops_dataset}: 29 time-dependent KPIs sampled at one-minute intervals, with expert-labeled point anomalies.
+    \item NAB~\cite{lavin2015evaluating}: 10 Twitter-volume series with interval anomaly labels.
+    \item TODS~\cite{wu2021current}: 15 synthetic series with individual and combined global, contextual, structural, seasonal, and trend anomaly types.
+    \item WSD~\cite{zhang2022efficient}: 210 real web-service KPIs with point anomalies.
     \item Yahoo~\cite{yahoo_s5}: 367 real and synthetic series, primarily containing point and contextual outliers.
 \end{itemize}
 
 Several public datasets used in TimeSeriesBench~\cite{si2024timeseriesbench}, including KDD21, NASA-SMAP, NASA-MSL, ECG, and MGAB, were excluded because their anomalies are trivial to detect, unusually dense, concentrated near the end of a series, or incompletely labeled~\cite{wu2021current}.
+
+
+For ordinary AR, the order was 20 and stable mode was disabled; residual scale was estimated by RMS. Stable AR used initial order 20, $\gamma=1$, $\alpha=0.9$, RMS initialization, and the order-reduction guard. Seasonal decomposition used the automatic ACF period, $w_s=3$, MAD-based scale, and no input smoothing. The daily scale neighborhood is defined in Section~\ref{subsubsec:seasonal_decomp}.
+
+The implementation versions and configurations of Spectral Residual and Prophet, and the TimesFM checkpoint, are unspecified.
 
 \subsection{Metrics}
 \label{subsec:experiment_metrics}
@@ -48,5 +53,12 @@ The primary metric is $F_1^{best}$ computed with Revised Point Adjustment (Secti
 \end{itemize}
 
 Each run also logs technical and statistical indicators: the optimal threshold, to examine its consistency across series; execution time; observation count; and calendar duration. These fields are named \texttt{best\_threshold}, \texttt{processing\_time}, \texttt{n\_observations}, and \texttt{time\_length}, respectively.
+
+
+All scores on the selected corpus were finite. No NaN or infinite values were replaced, and no series were excluded from evaluation.
+
+For $F_1^{best}$, each contiguous positive-label interval was replaced by one positive item with its maximum score; every negative-label point remained a separate item. F1 was maximized over distinct score boundaries, including an empty prediction, with ties entering together under the strict rule $s>\tau$. Series without positive labels received $F_1^{best}=1$. Dataset scores are equally weighted per-series means, rounded first to three decimal places and then to two for display in the table.
+
+The table's Precision and Recall columns were calculated from separate binary masks. Their thresholds are unspecified, so these columns cannot be reconstructed from the $F_1^{best}$ protocol. The latter is a retrospective optimum selected using the evaluation labels, not a threshold calibrated for deployment.
 
 \newpage
